@@ -5,6 +5,7 @@
 本仓库目前以规格文档为主，用于设计团队内部的 opencode skill 评估工具 `skill-eval`。
 
 - `CLAUDE.md`：面向 Claude Code 的项目背景与协作提示。
+- `docs`: 存放所有文档。
 - `docs/SPEC.md`、`docs/SPEC_new.md`：产品规格、CLI 语义、评分规则与建议目录结构。
 - `docs/plan/IMPLEMENTATION_PLAN.md`：实现计划与预期 TypeScript 模块划分。
 - `docs/reference/`：外部参考资料，当前包含 OpenAI 的 agent skills eval 方法论。

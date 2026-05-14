@@ -365,6 +365,31 @@ interface ExecutionResult {
 
 opencode 原始 JSON 事件不直接作为内部契约。第一版必须通过 `opencode-trace-adapter` 归一化为以下内部事件：
 
+opencode `--format json` 输出按 NDJSON 处理，即每行一个 JSON event。原始事件必须保存到 `raw-events.jsonl`，并作为 adapter 调试依据。第一版只依赖少量稳定字段：
+
+```typescript
+interface OpenRawEvent {
+  type: string;
+  timestamp?: number;
+  sessionID?: string;
+  part?: {
+    type: string;       // step-start | step-finish | text | tool | reasoning | patch | ...
+    id?: string;
+    messageID?: string;
+    sessionID?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+```
+
+adapter 规则：
+
+- 未知 `type` 或 `part.type` 默认跳过，不视为错误。
+- 单条 event 解析失败时生成 `TraceErrorEvent`，不丢弃整条 trace。
+- `tool` event 只在工具状态完成后映射为命令或文件事件。
+- 原始 raw events 始终保留，不用归一化 trace 替代。
+
 ```typescript
 type TraceEvent =
   | TraceSkillEvent
@@ -427,6 +452,12 @@ interface TraceErrorEvent {
 2. trace 中对目标 `SKILL.md` 的读取或注入事件
 3. adapter 明确配置的 opencode event path
 
+opencode 第一版没有稳定的专用 skill activation 事件时，触发检测必须实现为可配置推断策略。默认推断信号包括：
+
+- `tool` 事件读取了目标 skill 的 `SKILL.md`
+- `text` 或 `reasoning` 事件中明确引用目标 skill name
+- 配置中声明的 raw event path 命中目标 skill
+
 如果无法判断触发状态，`triggered = null`，触发相关 case 视为执行错误，不允许默默通过。
 
 ### 5.8 Artifact Manifest
@@ -457,6 +488,11 @@ required_case_pass_rate: 1.0
 
 opencode:
   command: opencode
+  npm_package: opencode-ai
+  min_version: "1.14.0"
+  install_check: true
+  missing_command_exit_code: 2
+  version_command: "opencode --version"
   default_args:
     - run
     - --format
@@ -505,6 +541,18 @@ checks:
     required: false
     weight: 5
 
+checker_execution:
+  order:
+    - trigger
+    - skill-structure
+    - artifact-exists
+    - command-exec
+    - exec-order
+    - output-format
+    - side-effects
+    - efficiency
+  merge_strategy: override
+
 scoring:
   enabled: false
   provider: opencode
@@ -526,6 +574,16 @@ cache:
 ```
 
 配置文件使用 snake_case。TypeScript 内部可以使用 camelCase，但必须由 Config Loader 统一转换。
+
+`opencode.command` 是本机可执行命令；npm 包名是 `opencode-ai`，不能假设包名为 `opencode`。如果 `install_check=true`，运行 eval 前必须执行 `version_command`，并确认版本满足 `min_version`。命令缺失、版本不满足或版本无法解析都属于运行错误，CLI 退出码为 `2`。
+
+`execution.fail_strategy` 的语义：
+
+- `continue`：当前 case 标记为 failed 或 execution error，继续后续 case。
+- `abort`：当前 case 完整收尾并保存 artifacts 后，停止运行后续 case。
+- `retry`：重试整个 case，包括重新创建 workspace、重新运行 opencode、重新执行 checks。重试次数由 `retry_count` 控制；重试仍失败后，按 `continue` 处理。
+
+`checker_execution.merge_strategy=override` 表示 case 级 checks 按 `id` 覆盖 suite 级同名 check 的配置；未覆盖的 suite 级 checks 保留。case 级新增 check 会追加到有效 checks 集合中，并按 `checker_execution.order` 排序执行。
 
 ### 6.2 Skill 级配置 `.agents/skills/<name>/eval.yaml`
 
@@ -651,6 +709,14 @@ criteria:
 
 第一版唯一 runner 是 opencode。
 
+Runner 契约：
+
+- `opencode` 指 SST/anomalyco 的 opencode CLI，不是 OpenAI Codex CLI。
+- npm 安装包名为 `opencode-ai`。
+- 第一版最低支持版本为 `1.14.0`。
+- `--format json` 输出按 NDJSON 流读取，每行一条事件。
+- opencode 命令缺失、版本不满足、版本检查失败或子进程无法启动时，视为运行错误，退出码为 `2`。
+
 基础命令：
 
 ```bash
@@ -763,11 +829,26 @@ interface Evidence {
 | `side-effects` | 检查 forbidden artifacts、意外文件、删除行为 |
 | `efficiency` | 检查命令数量、重复命令、token、耗时 |
 
-### 8.3 Required Checker 语义
+### 8.3 Checker 执行顺序
+
+默认执行顺序：
+
+```text
+trigger -> skill-structure -> artifact-exists -> command-exec -> exec-order -> output-format -> side-effects -> efficiency
+```
+
+执行策略：
+
+- 未启用的 checker 不执行。
+- 正例中 `trigger` 是门控检查；如果目标 skill 未触发，后续正例任务类 checker 可以跳过，并以 skipped 结果写入报告。
+- 负例中如果 `trigger` 失败，即发生误触发，仍必须继续运行 `side-effects`，用于判断误触发是否造成 forbidden artifacts 或其他副作用。
+- `artifact-exists` 关注 expected artifacts 是否存在；`side-effects` 关注 forbidden artifacts、越界写入和删除行为。两者可以检查同一 manifest，但失败原因必须分开报告。
+
+### 8.4 Required Checker 语义
 
 任一 `required: true` 的 checker 失败，则该 case 失败。非 required checker 失败只影响分数和报告。
 
-### 8.4 正例评分建议
+### 8.5 正例评分建议
 
 默认权重：
 
@@ -780,7 +861,7 @@ interface Evidence {
 | 效率 | 5 |
 | rubric 质量评分 | 5 |
 
-### 8.5 负例评分建议
+### 8.6 负例评分建议
 
 负例默认只评分：
 
@@ -970,6 +1051,14 @@ Trigger accuracy: 4/4
 
 JSON 报告直接序列化 `EvalResult`，字段使用 snake_case，便于 CI 和历史 diff。
 
+### 11.3 报告生成时机
+
+- `run` 和 `scan` 命令默认在 eval 完成后按 `output.formats` 生成报告。
+- `history` 存储完整 `EvalResult` JSON，不只存摘要。
+- `report <skill-name>` 从历史 `EvalResult` 重新渲染报告，使用当前报告模板。
+- `report` 命令不重新运行 eval，不重新调用 opencode，也不修改历史结果。
+- 报告模板更新后，旧历史可以用新模板重新生成 Markdown 或 JSON 报告。
+
 ---
 
 ## 12. 历史与缓存
@@ -979,6 +1068,8 @@ JSON 报告直接序列化 `EvalResult`，字段使用 snake_case，便于 CI �
 ```text
 history/{skill_name}/{run_id}.json
 ```
+
+历史文件内容是完整 `EvalResult` 的 JSON 序列化结果。报告文件可以重新生成，因此不作为历史记录的唯一来源。
 
 ### 12.2 缓存键
 
@@ -990,6 +1081,7 @@ interface CacheKey {
   filesHash: string;
   configHash: string;
   suiteHash: string;
+  workspaceFixtureHash: string;
   rubricsHash: string;
   toolVersion: string;
   opencodeVersion: string;
@@ -998,6 +1090,26 @@ interface CacheKey {
 ```
 
 只用 `skill_md_hash + config_hash` 不够，因为 prompt cases、rubric、runner、opencode 版本都会影响结果。
+
+缓存键只覆盖能廉价检测到的输入：
+
+- skill 文件 hash
+- eval 配置 hash
+- suite/case hash
+- workspace fixture hash
+- rubric 和 rubric schema hash
+- `skill-eval` tool version
+- opencode version
+- runner 配置 hash
+
+以下内容默认不纳入 CacheKey：
+
+- 环境变量，例如 `OPENAI_API_KEY`
+- opencode 内部实现变化
+- 外部包或系统依赖的隐式版本变化
+- 网络服务的非确定性响应
+
+设计原则是避免缓存键成本过高。怀疑缓存过期时，用 `--force` 重新运行。
 
 ### 12.3 缓存策略
 
@@ -1094,7 +1206,39 @@ SKILL_EVAL_SKIP=1 git commit
 - 负例 case：误触发导致 false positive
 - cache 命中和 `--force`
 
-### 15.3 不稳定测试隔离
+### 15.3 Fixture 形态
+
+测试 fixture 以录制的 opencode 输出和 workspace manifest 为主，避免默认测试依赖真实 opencode 调用。
+
+建议目录：
+
+```text
+tests/fixtures/
+├── skills/
+│   ├── good-skill/
+│   │   └── SKILL.md
+│   └── bad-skill/
+│       └── SKILL.md
+├── opencode-events/
+│   ├── tp-explicit-create/
+│   │   ├── raw-events.jsonl
+│   │   ├── manifest.before.json
+│   │   ├── manifest.after.json
+│   │   └── expected.json
+│   ├── tn-add-tailwind/
+│   ├── fp-existing-app/
+│   └── fn-missing-skill/
+└── configs/
+    ├── eval.config.yaml
+    └── eval.yaml
+```
+
+fixture 更新方式：
+
+- 手动录制：运行 `skill-eval`，从 `artifacts/runs/{run_id}` 复制 raw events、manifest 和 expected result。
+- 自动录制可以后续加入，但不作为第一版默认测试要求。
+
+### 15.4 不稳定测试隔离
 
 真实 `opencode run` 的端到端测试可以标记为 integration/e2e，不作为默认单元测试的一部分。CI 可以根据环境变量启用：
 
@@ -1126,12 +1270,14 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 
 - 第一版只针对 opencode skills
 - 第一版使用 opencode 作为 agent runtime
+- opencode CLI npm 包名为 `opencode-ai`
+- opencode `--format json` 输出按 NDJSON 处理
 - 评分对象以 opencode 使用 skill 完成任务的表现为主
 - 负例中，未触发目标 skill 且无 forbidden side effects 时通过，即使 opencode 用普通能力完成了相邻任务
 
 仍需后续确认：
 
-- opencode 原始 JSON event 中最稳定的 skill activation 信号字段是什么
+- 是否需要团队约定显式 skill trigger marker，以减少触发推断的不确定性
 - 团队默认 skill 路径是否固定为 `.agents/skills`
 - CI 环境中是否允许 `--dangerously-skip-permissions`
 - 第一批内置 eval fixtures 要覆盖哪些真实团队 skill
