@@ -1,0 +1,30 @@
+{
+  "name": "skill-eval",
+  "version": "0.1.0",
+  "description": "团队内部 opencode skill 评估工具",
+  "type": "module",
+  "bin": {
+    "skill-eval": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [],
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.14.50",
+    "ajv": "^8.20.0",
+    "commander": "^14.0.3",
+    "gray-matter": "^4.0.3",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.7.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.6"
+  }
+}

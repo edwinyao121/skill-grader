@@ -1,0 +1,18 @@
+version: "1"
+suite_id: example-suite
+
+cases:
+  - id: example-positive
+    type: positive
+    prompt: "创建一个 React 组件"
+    should_trigger: true
+    expected_artifacts:
+      - src/components/Example.tsx
+    checks:
+      - id: artifact-exists
+        weight: 1.0
+
+  - id: example-negative
+    type: negative
+    prompt: "给项目添加 Tailwind CSS"
+    should_trigger: false

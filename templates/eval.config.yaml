@@ -1,0 +1,40 @@
+version: "1"
+
+opencode:
+  runner: sdk
+  server:
+    mode: auto
+
+execution:
+  concurrency: 2
+  timeout_ms: 120000
+  fail_strategy: continue
+  retry_count: 1
+  keep_workspaces: false
+
+positive_checks:
+  - id: trigger
+    required: true
+  - id: skill-structure
+    required: true
+  - id: artifact-exists
+    required: false
+  - id: command-exec
+    required: false
+  - id: exec-order
+    required: false
+  - id: output-format
+    required: false
+  - id: efficiency
+    required: false
+
+negative_checks:
+  - id: trigger
+    required: true
+  - id: side-effects
+    required: true
+
+scoring:
+  enabled: false
+  strategy: weighted
+  pass_threshold: 70

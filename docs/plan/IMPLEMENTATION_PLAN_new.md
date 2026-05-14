@@ -179,7 +179,7 @@ types
 
 **目标：** 建立 TypeScript CLI、测试和目录基线。
 
-- [ ] 初始化 `package.json`
+- [x] 初始化 `package.json`
   - 文件：`package.json`
   - 验收：
     - `name` 为 `skill-eval`
@@ -187,7 +187,7 @@ types
     - `bin` 指向 `./dist/cli/index.js`
     - scripts 包含 `build`、`test`、`dev`
 
-- [ ] 初始化 `tsconfig.json`
+- [x] 初始化 `tsconfig.json`
   - 文件：`tsconfig.json`
   - 验收：
     - `target` 为 `ES2022` 或更高
@@ -195,21 +195,21 @@ types
     - `outDir` 为 `./dist`
     - `rootDir` 为 `./src`
 
-- [ ] 添加运行依赖
+- [x] 添加运行依赖
   - 文件：`package.json`
   - 验证：`npm install`
   - 验收：
     - dependencies 包含 `@opencode-ai/sdk`、`commander`、`yaml`、`gray-matter`、`ajv`
     - devDependencies 包含 `typescript`、`@types/node`、`vitest`
 
-- [ ] 新增 `src/index.ts`
+- [x] 新增 `src/index.ts`
   - 文件：`src/index.ts`
   - 验证：`npm run build`
   - 验收：
     - 文件存在且可编译
     - 导出版本号
 
-- [ ] 新增 `src/cli/index.ts`
+- [x] 新增 `src/cli/index.ts`
   - 文件：`src/cli/index.ts`
   - 测试：`tests/unit/cli/index.test.ts`
   - 验证：`npm test -- tests/unit/cli/index.test.ts`
@@ -217,17 +217,17 @@ types
     - 注册 `run`、`scan`、`case`、`report`、`history`、`lint`、`init`、`init-skill`、`hook` 子命令
     - `--help` 输出包含所有子命令
 
-- [ ] 配置 `vitest`
+- [x] 配置 `vitest`
   - 文件：`vitest.config.ts`
   - 验证：`npm test`
   - 验收：
     - `npm test` 能运行（即使只有空测试）
 
-- [ ] 新增测试目录和 fixture 目录
+- [x] 新增测试目录和 fixture 目录
   - 文件：`tests/unit/.gitkeep`、`tests/integration/.gitkeep`、`tests/fixtures/.gitkeep`
   - 验收：目录存在
 
-- [ ] 新增 `templates/`
+- [x] 新增 `templates/`
   - 文件：`templates/eval.config.yaml`、`templates/eval.yaml`
   - 验收：
     - 文件存在且是合法 YAML
