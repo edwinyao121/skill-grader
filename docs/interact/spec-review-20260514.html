@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPEC_new.md 评审记录 - 2026-05-14</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 16px; color: #1a1a1a; line-height: 1.7; background: #fafafa; }
+  h1 { border-bottom: 2px solid #e0e0e0; padding-bottom: 12px; }
+  h2 { margin-top: 36px; color: #2c3e50; border-left: 4px solid #3498db; padding-left: 12px; }
+  h3 { color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+  th { background: #f0f4f8; font-weight: 600; }
+  tr:nth-child(even) { background: #f9f9f9; }
+  code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #282c34; color: #abb2bf; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 0.88em; }
+  pre code { background: none; padding: 0; color: inherit; }
+  blockquote { border-left: 4px solid #e74c3c; margin: 16px 0; padding: 8px 16px; background: #fdf0f0; }
+  .question { background: #eaf6ff; padding: 12px 16px; border-radius: 6px; margin: 12px 0; font-weight: 500; }
+  .conclusion { background: #f0faf0; padding: 12px 16px; border-radius: 6px; margin: 12px 0; }
+  .toc { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 16px 24px; margin-bottom: 24px; }
+  .toc ul { list-style: none; padding-left: 0; }
+  .toc li { margin: 4px 0; }
+  .toc a { text-decoration: none; color: #2980b9; }
+  .toc a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<h1>SPEC_new.md 评审记录</h1>
+<p><strong>日期:</strong> 2026-05-14</p>
+
+<div class="toc">
+<h3>目录</h3>
+<ul>
+  <li><a href="#q1">1. Fixture 的含义与作用</a></li>
+  <li><a href="#q2">2. expected.json 的客观性</a></li>
+  <li><a href="#q3">3. SPEC 的核心部分</a></li>
+  <li><a href="#q4">4. TP/TN/FP/FN 矩阵</a></li>
+  <li><a href="#q5">5. 其他指标的量化方式</a></li>
+  <li><a href="#q6">6. 产物质量评判</a></li>
+  <li><a href="#q7">7. 量化体系的耦合度</a></li>
+  <li><a href="#q8">8. 第一版是否需要修改</a></li>
+  <li><a href="#q9">9. TRACE 评测框架的启发</a></li>
+  <li><a href="#q10">10. SPEC 是否足够开发第一版</a></li>
+  <li><a href="#q11">11. 文档拆分策略</a></li>
+  <li><a href="#q12">12. 文档版本管理</a></li>
+  <li><a href="#q13">13. 反馈循环机制</a></li>
+</ul>
+</div>
+
+<!-- Q1 -->
+<h2 id="q1">1. Fixture 的含义与作用</h2>
+<div class="question">Fixture 是什么，它在这里起到了什么作用？</div>
+<div class="conclusion">
+<p>Fixture 是预先录制好的测试数据，用来在不调用真实 opencode 的情况下验证 evaluator 的各个模块是否正确工作。</p>
+<p>录制过程：</p>
+<ol>
+  <li>用 <code>skill-eval</code> 正常运行一次，产出 <code>raw-events.jsonl</code>、<code>manifest.before.json</code>、<code>manifest.after.json</code></li>
+  <li>把产物复制到 <code>tests/fixtures/opencode-events/</code> 目录</li>
+  <li>手动审核 <code>result.json</code> 的合理性，作为 <code>expected.json</code></li>
+</ol>
+<p>测试时回放 fixture，不依赖 opencode、网络、模型。</p>
+</div>
+
+<!-- Q2 -->
+<h2 id="q2">2. expected.json 的客观性</h2>
+<div class="question">如何保证 expected.json 是合适的，人的主观可能会影响到分数。</div>
+<div class="conclusion">
+<p><code>expected.json</code> 的生成流程是：运行 evaluator &rarr; 产生 result.json &rarr; 人工审核合理性 &rarr; 作为 fixture。</p>
+<p>人参与的是<strong>审核</strong>，不是定义。大部分 checker 结果来自确定性逻辑（文件存在、命令执行、触发判定），不需要人打分。分数来自公式，不来自人。第一版关闭了 rubric scorer，避免了主观性。</p>
+</div>
+
+<!-- Q3 -->
+<h2 id="q3">3. SPEC 的核心部分</h2>
+<div class="question">这份 SPEC_new.md 中最核心的部分是什么？</div>
+<div class="conclusion">
+<p>第 2 节"关键判定语义"是最核心的部分。它回答了"一个 skill 好不好，到底怎么定义"这个根本问题，直接决定了：</p>
+<ul>
+  <li>checker 怎么写</li>
+  <li>分数怎么算</li>
+  <li>报告怎么呈现</li>
+</ul>
+<p>它解决了"负例通过但任务完成"这个反直觉问题，把 evaluator 从"lint 工具"提升为"行为测试工具"。</p>
+</div>
+
+<!-- Q4 -->
+<h2 id="q4">4. TP/TN/FP/FN 矩阵</h2>
+<div class="question">具体解释 TP/TN/FP/FN 矩阵。</div>
+<div class="conclusion">
+<table>
+  <tr><th></th><th>should_trigger=true</th><th>should_trigger=false</th></tr>
+  <tr><td><strong>triggered=true</strong></td><td>TP 正确触发</td><td>FP 误触发</td></tr>
+  <tr><td><strong>triggered=false</strong></td><td>FN 漏触发</td><td>TN 正确未触发</td></tr>
+</table>
+<p>对 Skill 开发者的意义：</p>
+<ul>
+  <li>FP 多 &rarr; 描述太宽泛，收窄触发条件</li>
+  <li>FN 多 &rarr; 描述太模糊，优化 SKILL.md</li>
+</ul>
+<p><code>Trigger Accuracy = (TP + TN) / (TP + TN + FP + FN)</code></p>
+</div>
+
+<!-- Q5 -->
+<h2 id="q5">5. 其他指标的量化方式</h2>
+<div class="question">矩阵定义了触发判定，其他指标用什么方式量化？</div>
+<div class="conclusion">
+<p>每个 checker 独立打分，通过加权公式汇总：</p>
+<pre><code>case_score = sum(check_score * check_weight) / sum(enabled_check_weight)</code></pre>
+<table>
+  <tr><th>维度</th><th>权重</th><th>量化方式</th></tr>
+  <tr><td>触发正确性</td><td>30</td><td>二元判定</td></tr>
+  <tr><td>产物与任务正确性</td><td>35</td><td>文件存在比例</td></tr>
+  <tr><td>过程正确性</td><td>15</td><td>命令顺序匹配度</td></tr>
+  <tr><td>副作用控制</td><td>10</td><td>forbidden 文件存在与否</td></tr>
+  <tr><td>效率</td><td>5</td><td>命令数/token 数/耗时阈值</td></tr>
+  <tr><td>rubric 质量</td><td>5</td><td>模型评分（第一版关闭）</td></tr>
+</table>
+<p>负例只评两部分：未误触发(70) + 无 forbidden 副作用(30)。</p>
+</div>
+
+<!-- Q6 -->
+<h2 id="q6">6. 产物质量评判</h2>
+<div class="question">产物的质量该怎么评判呢？</div>
+<div class="conclusion">
+<p>三个层次：</p>
+<ol>
+  <li><code>artifact-exists</code> &mdash; 文件存不存在（确定性）</li>
+  <li><code>output-format</code> &mdash; 内容格式对不对（确定性，schema/regex 校验）</li>
+  <li><code>rubric scorer</code> &mdash; 质量好不好（模型评分，第一版关闭）</li>
+</ol>
+<p>第一版策略：确定性检查能覆盖的先做，需要理解语义的交给 rubric（默认关闭），完全主观的不覆盖。</p>
+</div>
+
+<!-- Q7 -->
+<h2 id="q7">7. 量化体系的耦合度</h2>
+<div class="question">量化体系在当前 SPEC_new.md 中是否是松耦合，是否利于后续迭代优化？</div>
+<div class="conclusion">
+<ul>
+  <li><strong>Checker 层：</strong>松耦合（插件化接口，可独立实现）</li>
+  <li><strong>评分聚合层：</strong>紧耦合（公式写死，策略不可替换）</li>
+</ul>
+<p>问题：</p>
+<ol>
+  <li>评分策略写死了（加权平均），后续想换策略需改 evaluator 核心</li>
+  <li>正例/负例权重分配硬编码在文档里</li>
+  <li>Trigger Accuracy 和 Case Score 是两套独立体系</li>
+  <li>CheckResult 的 score 输出语义不统一（二元、比例、阈值）</li>
+</ol>
+</div>
+
+<!-- Q8 -->
+<h2 id="q8">8. 第一版是否需要修改</h2>
+<div class="question">如果后续一定会改动，是否推荐在第一版修改？</div>
+<div class="conclusion">
+<p><strong>现在就做（成本极低、以后改成本高）：</strong></p>
+<ol>
+  <li>正例/负例 checks 分流显式化（配置结构 + suite-loader，~100 行）</li>
+  <li>CheckResult 加 breakdown 字段（类型定义 + 返回值调整，~50 行）</li>
+  <li>评分策略接口先定义，实现先写死（interface + WeightedAverageStrategy，~60 行）</li>
+</ol>
+<p><strong>等第二版再做：</strong></p>
+<ul>
+  <li>自定义 scoring strategy 的配置化</li>
+  <li>Trigger accuracy 和 case score 的合并机制</li>
+  <li>Checker 的动态注册/发现</li>
+  <li>按标签分组计算 suite score</li>
+</ul>
+</div>
+
+<!-- Q9 -->
+<h2 id="q9">9. TRACE 评测框架的启发</h2>
+<div class="question">阅读 SkillHub 的 TRACE 评测体系，是否获得评分上的启发？</div>
+<div class="conclusion">
+<p>TRACE 五维度：Trust &rarr; Reliability &rarr; Adaptability &rarr; Convention &rarr; Effectiveness</p>
+<p>排除 Trust（安全检测、国内适配性，内网不需要）后，以下确定性指标 SPEC 未覆盖：</p>
+<table>
+  <tr><th>维度</th><th>指标</th><th>检查方式</th></tr>
+  <tr><td>Reliability</td><td>参数文档、默认值说明、输入格式样例</td><td>SKILL.md 内容分析</td></tr>
+  <tr><td>Adaptability</td><td>适用范围声明、不适用场景声明、触发示例</td><td>SKILL.md 内容分析</td></tr>
+  <tr><td>Convention</td><td>渐进式披露、目录结构规范、使用案例、输入输出样例、反模式/FAQ</td><td>SKILL.md 内容分析</td></tr>
+</table>
+<p>建议扩展 <code>skill-structure</code> checker，新增检查项。</p>
+</div>
+
+<!-- Q10 -->
+<h2 id="q10">10. SPEC 是否足够开发第一版</h2>
+<div class="question">当前 SPEC_new.md 是否能开发出可用的第一版？</div>
+<div class="conclusion">
+<p>可以，但有几个地方需要补充：</p>
+<table>
+  <tr><th>类别</th><th>状态</th></tr>
+  <tr><td>CLI、配置、数据模型、报告</td><td>可直接开发</td></tr>
+  <tr><td>SDK runner</td><td>需要调研 SDK API 并补充</td></tr>
+  <tr><td>CLI fallback</td><td>需要录一次真实输出</td></tr>
+  <tr><td>Trace adapter</td><td>需要补充映射示例</td></tr>
+  <tr><td>Workspace fixture</td><td>需要补充配置字段</td></tr>
+  <tr><td>Checker score 计算</td><td>需要补充规则</td></tr>
+  <tr><td>skill-structure</td><td>需要补充检查项</td></tr>
+</table>
+<p>建议开发前先做 spike：跑一次 opencode SDK，录一次事件，验证 adapter 映射规则。</p>
+</div>
+
+<!-- Q11 -->
+<h2 id="q11">11. 文档拆分策略</h2>
+<div class="question">SPEC_new.md 是否需要拆分来让 coding agent 更好地完成开发计划？</div>
+<div class="conclusion">
+<p>建议拆分：</p>
+<pre><code>docs/
+├── SPEC_new.md              → 精简为产品概述 + 核心语义（~300行）
+├── api/
+│   ├── types.md             → 所有 TypeScript 接口定义
+│   ├── config-schema.md     → 配置格式 + YAML 示例
+│   └── checker-contract.md  → Checker 接口 + 输入输出示例
+├── architecture/
+│   ├── runner.md            → SDK/CLI runner 调用流程 + 伪代码
+│   ├── trace-adapter.md     → 原始事件映射规则 + 示例
+│   └── workspace.md         → workspace 生命周期 + fixture 注入
+├── examples/
+│   ├── opencode-sdk-events.json
+│   ├── cli-ndjson-output.json
+│   ├── checker-io/
+│   └── eval-result.json
+└── IMPLEMENTATION_PLAN_new.md</code></pre>
+<p>每个 task 关联需要读取的文档路径，agent 只加载必要上下文。</p>
+</div>
+
+<!-- Q12 -->
+<h2 id="q12">12. 文档版本管理</h2>
+<div class="question">增加文档后，后续版本该怎么管理这些文档？</div>
+<div class="conclusion">
+<p>只有 plan 每个版本新建文件，其他文档原地更新。</p>
+<table>
+  <tr><th>文档</th><th>版本策略</th><th>历史管理</th></tr>
+  <tr><td>SPEC_new.md</td><td>原地更新</td><td>git history</td></tr>
+  <tr><td>api/*.md</td><td>原地更新</td><td>git history</td></tr>
+  <tr><td>architecture/*.md</td><td>原地更新</td><td>git history</td></tr>
+  <tr><td>examples/*.json</td><td>接口变则重录</td><td>git history</td></tr>
+  <tr><td>IMPLEMENTATION_PLAN</td><td>每版本新文件</td><td>文件并存</td></tr>
+</table>
+<p>不搞多版本文档并存，用 git tag 管理版本快照。</p>
+</div>
+
+<!-- Q13 -->
+<h2 id="q13">13. 反馈循环机制</h2>
+<div class="question">Harness 在代码仓库中，如何留下反馈进入反馈循环？</div>
+<div class="conclusion">
+<p>三层反馈：</p>
+<ol>
+  <li><strong>Skill 质量反馈</strong>（已由 SPEC 覆盖）</li>
+  <li><strong>Harness 自身改进反馈：</strong>
+    <ul>
+      <li>Checker 误判记录 &rarr; <code>docs/feedback/checker-issues/</code></li>
+      <li>Adapter 解析失败记录 &rarr; <code>adapter-report.json</code>（自动输出）</li>
+      <li>缓存失效原因 &rarr; <code>docs/feedback/cache-issues/</code></li>
+    </ul>
+  </li>
+  <li><strong>开发流程反馈：</strong>
+    <ul>
+      <li>eval.yaml 迭代日志</li>
+      <li>fixture 更新原因（commit message）</li>
+      <li>报告中的改进追踪（结构化输出）</li>
+    </ul>
+  </li>
+</ol>
+</div>
+
+</body>
+</html>
