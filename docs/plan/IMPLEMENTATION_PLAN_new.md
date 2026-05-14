@@ -245,7 +245,7 @@ npm test
 
 **目标：** 固化规格中的核心数据模型与配置规则。
 
-- [ ] 定义核心类型
+- [x] 定义核心类型
   - 文件：`src/core/types.ts`
   - 测试：`tests/unit/core/types.test.ts`
   - 验证：`npm test -- tests/unit/core/types.test.ts`
@@ -254,7 +254,7 @@ npm test
     - 导出 `ExecutionResult`、`CheckResult`、`CheckConfig`
     - 导出 `WorkspaceConfig`、`WorkspaceFixture`
 
-- [ ] 定义 TraceEvent 类型
+- [x] 定义 TraceEvent 类型
   - 文件：`src/runner/types.ts`
   - 测试：`tests/unit/runner/types.test.ts`
   - 验证：`npm test -- tests/unit/runner/types.test.ts`
@@ -263,7 +263,7 @@ npm test
     - 导出 `TraceSkillEvent`、`TraceCommandEvent`、`TraceFileEvent`、`TraceMessageEvent`、`TraceUsageEvent`、`TraceErrorEvent`
     - 导出 `OpencodeRawEvent`
 
-- [ ] 定义 Checker 接口
+- [x] 定义 Checker 接口
   - 文件：`src/checkers/types.ts`
   - 测试：`tests/unit/checkers/types.test.ts`
   - 验证：`npm test -- tests/unit/checkers/types.test.ts`
@@ -271,7 +271,7 @@ npm test
     - 导出 `Checker`、`CheckerContext`、`CheckResult`、`Evidence`
     - `CheckResult` 包含 `breakdown` 可选字段
 
-- [ ] 定义 ScoreResult 和 ScoringStrategy
+- [x] 定义 ScoreResult 和 ScoringStrategy
   - 文件：`src/scorers/types.ts`
   - 测试：`tests/unit/scorers/types.test.ts`
   - 验证：`npm test -- tests/unit/scorers/types.test.ts`
@@ -279,7 +279,7 @@ npm test
     - 导出 `ScoreResult`
     - 导出 `ScoringStrategy`、`CaseScoreOutput`
 
-- [ ] 实现 snake_case 到 camelCase 转换
+- [x] 实现 snake_case 到 camelCase 转换
   - 文件：`src/core/config-loader.ts`（工具函数）
   - 测试：`tests/unit/core/config-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
@@ -288,7 +288,7 @@ npm test
     - `camelToSnake('passThreshold')` 返回 `pass_threshold`
     - 嵌套对象递归转换
 
-- [ ] 实现 `config-loader`
+- [x] 实现 `config-loader`
   - 文件：`src/core/config-loader.ts`
   - 测试：`tests/unit/core/config-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
@@ -300,7 +300,7 @@ npm test
     - 缺失文件时抛出结构化错误
     - 非法 YAML 时抛出结构化错误
 
-- [ ] 实现 JSON Schema 校验
+- [x] 实现 JSON Schema 校验
   - 文件：`src/core/config-loader.ts`（校验函数）
   - 测试：`tests/unit/core/config-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
@@ -309,7 +309,7 @@ npm test
     - `opencode.runner` 不是 `sdk` 或 `cli` 时报校验错误
     - 校验错误包含路径和原因
 
-- [ ] 实现 `skill-loader`
+- [x] 实现 `skill-loader`
   - 文件：`src/core/skill-loader.ts`
   - 测试：`tests/unit/core/skill-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/skill-loader.test.ts`
@@ -319,7 +319,7 @@ npm test
     - 能计算 `filesHash`（skill 目录内受跟踪文件的聚合 hash）
     - 缺失 SKILL.md 时抛出结构化错误
 
-- [ ] 实现 `suite-loader`
+- [x] 实现 `suite-loader`
   - 文件：`src/core/suite-loader.ts`
   - 测试：`tests/unit/core/suite-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/suite-loader.test.ts`
@@ -329,7 +329,7 @@ npm test
     - 重复 case id 时报结构化错误
     - `positiveChecks` 和 `negativeChecks` 从全局配置继承
 
-- [ ] 实现 `checker_execution.order` 与 `merge_strategy`
+- [x] 实现 `checker_execution.order` 与 `merge_strategy`
   - 文件：`src/core/suite-loader.ts`（合并逻辑）
   - 测试：`tests/unit/core/suite-loader.test.ts`
   - 验证：`npm test -- tests/unit/core/suite-loader.test.ts`
@@ -338,7 +338,7 @@ npm test
     - 未覆盖的 suite 级 checks 保留
     - case 级新增 check 追加到有效集合
 
-- [ ] 提供模板文件
+- [x] 提供模板文件
   - 文件：`templates/eval.config.yaml`、`templates/eval.yaml`
   - 验收：
     - `templates/eval.config.yaml` 包含完整配置结构

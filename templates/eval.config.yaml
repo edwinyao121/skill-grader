@@ -1,40 +1,110 @@
-version: "1"
+version: 1
+
+pass_threshold: 70
+required_case_pass_rate: 1.0
 
 opencode:
-  runner: sdk
+  runner: sdk                  # sdk | cli
+  sdk_package: "@opencode-ai/sdk"
+  npm_package: opencode-ai
+  min_version: "1.14.0"
+  install_check: true
   server:
-    mode: auto
+    mode: auto                 # auto | external
+    base_url: null
+    hostname: 127.0.0.1
+    port: 4096
+    start_timeout_ms: 5000
+  cli:
+    enabled_as_fallback: true
+    command: opencode
+    missing_command_exit_code: 2
+    version_command: "opencode --version"
+    default_args:
+      - run
+      - --format
+      - json
+  model: null
+  agent: null
+  dangerously_skip_permissions: false
+  print_logs: false
+  log_level: INFO
 
 execution:
-  concurrency: 2
   timeout_ms: 120000
-  fail_strategy: continue
+  concurrency: 2
+  fail_strategy: continue       # abort | continue | retry
   retry_count: 1
-  keep_workspaces: false
+  workspace_root: ./artifacts/workspaces
+  keep_workspaces: failed       # always | failed | never
 
 positive_checks:
   - id: trigger
+    enabled: true
     required: true
-  - id: skill-structure
-    required: true
+    weight: 30
   - id: artifact-exists
-    required: false
+    enabled: true
+    required: true
+    weight: 20
   - id: command-exec
+    enabled: true
     required: false
+    weight: 15
   - id: exec-order
+    enabled: true
     required: false
+    weight: 10
   - id: output-format
+    enabled: true
     required: false
+    weight: 10
+  - id: side-effects
+    enabled: true
+    required: true
+    weight: 10
   - id: efficiency
+    enabled: true
     required: false
+    weight: 5
 
 negative_checks:
   - id: trigger
+    enabled: true
     required: true
+    weight: 70
   - id: side-effects
+    enabled: true
     required: true
+    weight: 30
+
+checker_execution:
+  order:
+    - trigger
+    - skill-structure
+    - artifact-exists
+    - command-exec
+    - exec-order
+    - output-format
+    - side-effects
+    - efficiency
+  merge_strategy: override
 
 scoring:
   enabled: false
-  strategy: weighted
-  pass_threshold: 70
+  provider: opencode
+  rubric_schema: ./src/scorers/schemas/rubric-result.schema.json
+  rubrics:
+    - ./rubrics/default.yaml
+
+output:
+  formats: [markdown, json]
+  dir: ./reports
+
+history:
+  dir: ./history
+  retention: 50
+
+cache:
+  enabled: true
+  file: .eval-cache.json

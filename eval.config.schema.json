@@ -1,0 +1,271 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Skill Eval Global Config",
+  "type": "object",
+  "required": ["version", "opencode", "execution", "positive_checks", "negative_checks"],
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "pass_threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 70
+    },
+    "required_case_pass_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 1.0
+    },
+    "opencode": {
+      "type": "object",
+      "required": ["runner"],
+      "properties": {
+        "runner": {
+          "type": "string",
+          "enum": ["sdk", "cli"]
+        },
+        "sdk_package": {
+          "type": "string",
+          "default": "@opencode-ai/sdk"
+        },
+        "npm_package": {
+          "type": "string",
+          "default": "opencode-ai"
+        },
+        "min_version": {
+          "type": "string"
+        },
+        "install_check": {
+          "type": "boolean",
+          "default": true
+        },
+        "server": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["auto", "external"],
+              "default": "auto"
+            },
+            "base_url": {
+              "type": ["string", "null"],
+              "default": null
+            },
+            "hostname": {
+              "type": "string",
+              "default": "127.0.0.1"
+            },
+            "port": {
+              "type": "number",
+              "default": 4096
+            },
+            "start_timeout_ms": {
+              "type": "number",
+              "default": 5000
+            }
+          }
+        },
+        "cli": {
+          "type": "object",
+          "properties": {
+            "enabled_as_fallback": {
+              "type": "boolean",
+              "default": true
+            },
+            "command": {
+              "type": "string",
+              "default": "opencode"
+            },
+            "missing_command_exit_code": {
+              "type": "number",
+              "default": 2
+            },
+            "version_command": {
+              "type": "string",
+              "default": "opencode --version"
+            },
+            "default_args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["run", "--format", "json"]
+            }
+          }
+        },
+        "model": {
+          "type": ["string", "null"]
+        },
+        "agent": {
+          "type": ["string", "null"]
+        },
+        "dangerously_skip_permissions": {
+          "type": "boolean",
+          "default": false
+        },
+        "print_logs": {
+          "type": "boolean",
+          "default": false
+        },
+        "log_level": {
+          "type": "string",
+          "default": "INFO"
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "timeout_ms": {
+          "type": "number",
+          "default": 120000
+        },
+        "concurrency": {
+          "type": "number",
+          "default": 2
+        },
+        "fail_strategy": {
+          "type": "string",
+          "enum": ["abort", "continue", "retry"],
+          "default": "continue"
+        },
+        "retry_count": {
+          "type": "number",
+          "default": 1
+        },
+        "workspace_root": {
+          "type": "string",
+          "default": "./artifacts/workspaces"
+        },
+        "keep_workspaces": {
+          "type": "string",
+          "enum": ["always", "failed", "never"],
+          "default": "failed"
+        }
+      }
+    },
+    "positive_checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/checkConfig"
+      }
+    },
+    "negative_checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/checkConfig"
+      }
+    },
+    "checker_execution": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "merge_strategy": {
+          "type": "string",
+          "enum": ["override", "append"],
+          "default": "override"
+        }
+      }
+    },
+    "scoring": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "provider": {
+          "type": "string",
+          "default": "opencode"
+        },
+        "rubric_schema": {
+          "type": "string"
+        },
+        "rubrics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "formats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["markdown", "json"]
+          },
+          "default": ["markdown", "json"]
+        },
+        "dir": {
+          "type": "string",
+          "default": "./reports"
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "default": "./history"
+        },
+        "retention": {
+          "type": "number",
+          "default": 50
+        }
+      }
+    },
+    "cache": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "file": {
+          "type": "string",
+          "default": ".eval-cache.json"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "checkConfig": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "weight": {
+          "type": "number",
+          "default": 1
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

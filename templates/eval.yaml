@@ -1,18 +1,63 @@
-version: "1"
+version: 1
 suite_id: example-suite
+pass_threshold: 80
+required_case_pass_rate: 1.0
 
 cases:
-  - id: example-positive
-    type: positive
-    prompt: "创建一个 React 组件"
+  - id: explicit-create
+    type: explicit
     should_trigger: true
+    prompt: "Use the setup-demo-app skill to create a Vite React Tailwind demo app named devday-demo."
     expected_artifacts:
-      - src/components/Example.tsx
-    checks:
-      - id: artifact-exists
-        weight: 1.0
+      - devday-demo/package.json
+      - devday-demo/src/App.tsx
+      - devday-demo/src/components/Header.tsx
+      - devday-demo/src/components/Card.tsx
+    expected_commands:
+      - "npm create vite"
+      - "npm install"
 
-  - id: example-negative
+  - id: implicit-demo-app
+    type: implicit
+    should_trigger: true
+    prompt: "Set up a minimal React demo app with Tailwind for quick UI experiments."
+    expected_artifacts:
+      - demo-app/package.json
+      - demo-app/src/App.tsx
+
+  - id: negative-add-tailwind
     type: negative
-    prompt: "给项目添加 Tailwind CSS"
     should_trigger: false
+    prompt: "Add Tailwind styling to my existing React app."
+    forbidden_artifacts:
+      - demo-app/package.json
+      - devday-demo/package.json
+
+checks:
+  - id: artifact-exists
+    config:
+      files_from_case: true
+
+  - id: command-exec
+    config:
+      required_from_case: true
+      match: substring
+
+  - id: exec-order
+    config:
+      sequence:
+        - "npm create vite"
+        - "npm install"
+      strict: false
+
+  - id: side-effects
+    config:
+      forbidden_from_case: true
+      git_status_allowlist:
+        - "demo-app/**"
+        - "devday-demo/**"
+
+  - id: efficiency
+    config:
+      max_commands: 20
+      max_total_tokens: 120000
