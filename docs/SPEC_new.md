@@ -17,7 +17,7 @@ Skill Evaluator (`skill-eval`)
 参考 `openai-systematically-test-skills.md`，本工具采用以下 eval 循环：
 
 ```text
-prompt case -> opencode run -> trace + artifacts -> checks -> case score -> suite score
+prompt case -> opencode session -> trace + artifacts -> checks -> case score -> suite score
 ```
 
 评价对象不是单独的 `SKILL.md` 静态文本，而是“opencode 在某个 prompt 下是否正确使用 skill 并完成预期行为”。静态质量检查只作为辅助信号。
@@ -35,8 +35,8 @@ prompt case -> opencode run -> trace + artifacts -> checks -> case score -> suit
 - 读取 opencode skill 目录和 skill 级 eval 配置
 - 读取一组正例和负例 prompt case
 - 为每个 case 创建隔离 workspace
-- 使用 `opencode run --format json --dir <workspace>` 执行 case
-- 保存 opencode 原始 JSON event、归一化 trace、workspace artifacts
+- 优先使用 `@opencode-ai/sdk` 执行 case；保留 `opencode run --format json --dir <workspace>` 作为 CLI fallback
+- 保存 opencode 原始 event、归一化 trace、workspace artifacts
 - 执行确定性检查：触发、命令、文件、格式、顺序、副作用、效率
 - 输出 JSON 和 Markdown 报告
 - 支持历史记录、缓存、失败定位
@@ -189,6 +189,8 @@ skill-eva/
 │   │   └── types.ts
 │   ├── runner/
 │   │   ├── opencode-runner.ts
+│   │   ├── opencode-sdk-runner.ts
+│   │   ├── opencode-cli-runner.ts
 │   │   ├── opencode-trace-adapter.ts
 │   │   └── types.ts
 │   ├── workspace/
@@ -348,12 +350,14 @@ interface EvalSummary {
 ```typescript
 interface ExecutionResult {
   runner: 'opencode';
-  command: string[];
-  exitCode: number;
+  runnerMode: 'sdk' | 'cli';
+  command?: string[];             // CLI fallback 时记录
+  exitCode?: number;              // CLI fallback 时记录
+  serverUrl?: string;             // SDK external/auto server 时记录
   rawEventFile: string;
   traceFile: string;
-  stdoutFile: string;
-  stderrFile: string;
+  stdoutFile?: string;
+  stderrFile?: string;
   workspaceDir: string;
   durationMs: number;
   timedOut: boolean;
@@ -363,12 +367,15 @@ interface ExecutionResult {
 
 ### 5.7 Trace Event
 
-opencode 原始 JSON 事件不直接作为内部契约。第一版必须通过 `opencode-trace-adapter` 归一化为以下内部事件：
+opencode 原始事件不直接作为内部契约。第一版必须通过 `opencode-trace-adapter` 归一化为以下内部事件。
 
-opencode `--format json` 输出按 NDJSON 处理，即每行一个 JSON event。原始事件必须保存到 `raw-events.jsonl`，并作为 adapter 调试依据。第一版只依赖少量稳定字段：
+第一版默认事件来源是 `@opencode-ai/sdk` 的 event subscription。CLI fallback 使用 `opencode --format json` 的 NDJSON 输出。两种来源都必须序列化保存到 `raw-events.jsonl`，并作为 adapter 调试依据。
+
+第一版只依赖少量稳定字段：
 
 ```typescript
-interface OpenRawEvent {
+interface OpencodeRawEvent {
+  source: 'sdk-sse' | 'cli-ndjson';
   type: string;
   timestamp?: number;
   sessionID?: string;
@@ -388,6 +395,7 @@ adapter 规则：
 - 未知 `type` 或 `part.type` 默认跳过，不视为错误。
 - 单条 event 解析失败时生成 `TraceErrorEvent`，不丢弃整条 trace。
 - `tool` event 只在工具状态完成后映射为命令或文件事件。
+- SDK 事件中 `tool` 为 `skill` 且 `state.input.name` 匹配目标 skill 时，映射为 `TraceSkillEvent(action: 'triggered')`。
 - 原始 raw events 始终保留，不用归一化 trace 替代。
 
 ```typescript
@@ -448,12 +456,13 @@ interface TraceErrorEvent {
 
 触发检测优先级：
 
-1. opencode 原始事件中明确的 skill activation/loaded 信息
+1. SDK 事件中明确的 `skill` tool 调用
 2. trace 中对目标 `SKILL.md` 的读取或注入事件
 3. adapter 明确配置的 opencode event path
 
-opencode 第一版没有稳定的专用 skill activation 事件时，触发检测必须实现为可配置推断策略。默认推断信号包括：
+CLI fallback 或 SDK 事件缺失时，触发检测必须退回到可配置推断策略。默认推断信号包括：
 
+- `tool` 事件中 `tool === 'skill'` 且输入 name 匹配目标 skill
 - `tool` 事件读取了目标 skill 的 `SKILL.md`
 - `text` 或 `reasoning` 事件中明确引用目标 skill name
 - 配置中声明的 raw event path 命中目标 skill
@@ -487,16 +496,26 @@ pass_threshold: 70
 required_case_pass_rate: 1.0
 
 opencode:
-  command: opencode
-  npm_package: opencode-ai
+  runner: sdk                  # sdk | cli
+  sdk_package: "@opencode-ai/sdk"
+  npm_package: opencode-ai     # CLI fallback 包名
   min_version: "1.14.0"
   install_check: true
-  missing_command_exit_code: 2
-  version_command: "opencode --version"
-  default_args:
-    - run
-    - --format
-    - json
+  server:
+    mode: auto                 # auto | external
+    base_url: null
+    hostname: 127.0.0.1
+    port: 4096
+    start_timeout_ms: 5000
+  cli:
+    enabled_as_fallback: true
+    command: opencode
+    missing_command_exit_code: 2
+    version_command: "opencode --version"
+    default_args:
+      - run
+      - --format
+      - json
   model: null
   agent: null
   dangerously_skip_permissions: false
@@ -575,7 +594,11 @@ cache:
 
 配置文件使用 snake_case。TypeScript 内部可以使用 camelCase，但必须由 Config Loader 统一转换。
 
-`opencode.command` 是本机可执行命令；npm 包名是 `opencode-ai`，不能假设包名为 `opencode`。如果 `install_check=true`，运行 eval 前必须执行 `version_command`，并确认版本满足 `min_version`。命令缺失、版本不满足或版本无法解析都属于运行错误，CLI 退出码为 `2`。
+`opencode.runner=sdk` 是第一版默认路径。`sdk_package` 使用 `@opencode-ai/sdk`，用于创建或连接 opencode server 并通过 SDK API 运行 session。`opencode.runner=cli` 是 fallback 路径，使用本机 `opencode` 命令；CLI npm 包名是 `opencode-ai`，不能假设包名为 `opencode`。
+
+如果 `install_check=true`，运行 eval 前必须检查所选 runner 可用，并确认版本满足 `min_version`。SDK 路径检查 SDK 包版本和 server 兼容性；CLI 路径执行 `opencode.cli.version_command`。SDK 包缺失、server 启动失败、外部 server 不可用、CLI 命令缺失、版本不满足或版本无法解析都属于运行错误，CLI 退出码为 `2`。
+
+`opencode.server.mode=auto` 时由 SDK 启动本地 server，并在 eval 结束后关闭。`external` 时连接 `base_url` 指向的既有 server，不负责启动或关闭。
 
 `execution.fail_strategy` 的语义：
 
@@ -707,17 +730,37 @@ criteria:
 
 ### 7.1 opencode Runner
 
-第一版唯一 runner 是 opencode。
+第一版唯一 runtime 是 opencode，但 runner 实现采用 SDK-first：
 
 Runner 契约：
 
-- `opencode` 指 SST/anomalyco 的 opencode CLI，不是 OpenAI Codex CLI。
-- npm 安装包名为 `opencode-ai`。
+- 默认使用 `@opencode-ai/sdk` 控制 opencode server 和 session。
+- CLI fallback 使用 SST/anomalyco 的 opencode CLI，不是 OpenAI Codex CLI。
+- SDK 包名为 `@opencode-ai/sdk`，CLI npm 包名为 `opencode-ai`。
 - 第一版最低支持版本为 `1.14.0`。
-- `--format json` 输出按 NDJSON 流读取，每行一条事件。
-- opencode 命令缺失、版本不满足、版本检查失败或子进程无法启动时，视为运行错误，退出码为 `2`。
+- SDK 事件通过 event subscription 捕获，并保存为 `raw-events.jsonl`。
+- CLI fallback 的 `--format json` 输出按 NDJSON 流读取，每行一条事件。
+- SDK 包缺失、server 启动失败、外部 server 不可用、CLI 命令缺失、版本不满足、版本检查失败或子进程无法启动时，视为运行错误，退出码为 `2`。
 
-基础命令：
+SDK 默认流程：
+
+```text
+create/connect opencode server -> create session -> subscribe events -> prompt case -> collect events/artifacts -> close server if auto
+```
+
+SDK 运行必须支持：
+
+- `server.mode=auto`：由 SDK 启动本地 opencode server。
+- `server.mode=external`：连接配置的 `base_url`。
+- `model` 和 `agent` 配置。
+- cancellation/timeout。
+- event subscription 持续写入 raw events。
+- 从 SDK 事件中直接检测 `skill` tool 调用。
+
+`client.app.skills()` 可以用于验证 opencode runtime 可见的 skills，但不能替代 `skill-eval` 对本地 skill 目录的读取、hash、eval.yaml 加载和 cache key 计算。
+
+CLI fallback 基础命令：
+
 
 ```bash
 opencode run --format json --dir <workspace> "<prompt>"
@@ -751,9 +794,9 @@ artifacts/workspaces/{run_id}/{case_id}/
 运行后：
 
 - 保存最终文件清单
-- 保存 raw opencode events
+- 保存 raw opencode events（SDK SSE 或 CLI NDJSON 的序列化结果）
 - 保存归一化 trace
-- 保存 stdout/stderr
+- CLI fallback 保存 stdout/stderr；SDK runner 保存 server/session 错误日志
 - 根据 `keep_workspaces` 决定是否保留 workspace
 
 ### 7.3 Artifact 目录
@@ -765,8 +808,9 @@ artifacts/runs/{run_id}/
 │   ├── explicit-create/
 │   │   ├── raw-events.jsonl
 │   │   ├── trace.json
-│   │   ├── stdout.txt
-│   │   ├── stderr.txt
+│   │   ├── runner.log
+│   │   ├── stdout.txt        # CLI fallback 可选
+│   │   ├── stderr.txt        # CLI fallback 可选
 │   │   ├── manifest.before.json
 │   │   ├── manifest.after.json
 │   │   └── result.json
@@ -1099,7 +1143,7 @@ interface CacheKey {
 - workspace fixture hash
 - rubric 和 rubric schema hash
 - `skill-eval` tool version
-- opencode version
+- opencode SDK/server/CLI version
 - runner 配置 hash
 
 以下内容默认不纳入 CacheKey：
@@ -1154,11 +1198,13 @@ SKILL_EVAL_SKIP=1 git commit
 - 单个 skill 默认不超过 10 分钟，取决于 case 数量
 - 缓存命中：小于 1 秒
 - 支持 case 并发，但默认并发为 2，避免 opencode 会话互相干扰
+- SDK runner 必须为每个 case 隔离 session；是否复用 server 由 runner 管理，但不得复用 case workspace
 
 ### 14.2 可靠性
 
 - 每个 case 独立 workspace，互不污染
-- opencode 超时后必须终止子进程
+- opencode 超时后必须取消 SDK session；CLI fallback 必须终止子进程
+- `server.mode=auto` 时，中断或失败后必须关闭 SDK 启动的 server
 - 执行中断后保留已完成 case 的 artifacts
 - trace adapter 失败必须显式报错
 - raw events 必须保留，便于调试 adapter 问题
@@ -1210,6 +1256,8 @@ SKILL_EVAL_SKIP=1 git commit
 
 测试 fixture 以录制的 opencode 输出和 workspace manifest 为主，避免默认测试依赖真实 opencode 调用。
 
+SDK runner 录制的是 event subscription 输出；CLI fallback 录制的是 NDJSON 输出。两者都统一保存为 `raw-events.jsonl`，fixture 必须标记事件来源。
+
 建议目录：
 
 ```text
@@ -1240,7 +1288,7 @@ fixture 更新方式：
 
 ### 15.4 不稳定测试隔离
 
-真实 `opencode run` 的端到端测试可以标记为 integration/e2e，不作为默认单元测试的一部分。CI 可以根据环境变量启用：
+真实 opencode SDK/CLI 的端到端测试可以标记为 integration/e2e，不作为默认单元测试的一部分。CI 可以根据环境变量启用：
 
 ```bash
 SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
@@ -1255,7 +1303,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 - `skill-eval init` 能生成全局配置模板
 - `skill-eval init-skill <path>` 能生成 skill 级 eval 模板
 - `skill-eval run <skill-path>` 能运行多个 prompt cases
-- 每个 case 都保存 raw events、trace、stdout、stderr、result
+- 每个 case 都保存 raw events、trace、runner log、result；CLI fallback 还保存 stdout/stderr
 - 正例和负例触发判定符合第 2 节语义
 - JSON 报告能被 CI 读取
 - Markdown 报告能定位失败 case 和 evidence
@@ -1269,15 +1317,16 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 当前已确认：
 
 - 第一版只针对 opencode skills
-- 第一版使用 opencode 作为 agent runtime
+- 第一版使用 opencode 作为 agent runtime，runner 默认使用 `@opencode-ai/sdk`
+- opencode SDK 包名为 `@opencode-ai/sdk`
 - opencode CLI npm 包名为 `opencode-ai`
-- opencode `--format json` 输出按 NDJSON 处理
+- CLI fallback 中 opencode `--format json` 输出按 NDJSON 处理
 - 评分对象以 opencode 使用 skill 完成任务的表现为主
 - 负例中，未触发目标 skill 且无 forbidden side effects 时通过，即使 opencode 用普通能力完成了相邻任务
 
 仍需后续确认：
 
-- 是否需要团队约定显式 skill trigger marker，以减少触发推断的不确定性
+- SDK `skill` tool 事件在团队目标 skill 类型中的稳定性是否足以取消 CLI 推断 fallback
 - 团队默认 skill 路径是否固定为 `.agents/skills`
 - CI 环境中是否允许 `--dangerously-skip-permissions`
 - 第一批内置 eval fixtures 要覆盖哪些真实团队 skill
@@ -1297,7 +1346,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 | Artifact | case 运行产生的文件、日志、报告 |
 | Checker | 确定性检查器 |
 | Scorer | 可选模型评分器 |
-| Runner | 调用 opencode 的执行器 |
+| Runner | 通过 SDK 或 CLI fallback 调用 opencode 的执行器 |
 | Adapter | 将 opencode raw event 转换为内部 trace 的模块 |
 
 ---
@@ -1307,3 +1356,4 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 - `openai-systematically-test-skills.md`
 - `openai-systematically-test-skills-提炼.md`
 - `IMPLEMENTATION_PLAN.md`
+- opencode SDK 官方文档: https://opencode.ai/docs/sdk/

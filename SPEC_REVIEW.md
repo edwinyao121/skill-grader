@@ -6,9 +6,11 @@
 
 ## 总体评价
 
-**边界清晰度：7/10**
+**边界清晰度：7/10 → 8/10**
 
 核心语义（正例/负例、数据模型、配置格式）明确。但以下 7 处边界需要补充，这些是实现时一定会遇到的问题，提前定义好可以避免返工。
+
+**重大发现**: opencode 有官方 SDK `@opencode-ai/sdk`，比 CLI 调用更适合做 skill 评估。SDK 提供了直接的 skill 触发检测（`skill` tool 事件），不需要从 CLI 输出推断。建议优先考虑 SDK 方案。
 
 ---
 
@@ -340,10 +342,133 @@ tests/fixtures/
 | 5 | 失败策略语义 | 否（可先只实现 continue） | P1 | 待纳入 SPEC |
 | 6 | 报告生成时机 | 否（可先只在 run 时生成） | P2 | 待纳入 SPEC |
 | 7 | fixture 形态 | 否（可先用 mock） | P2 | 待纳入 SPEC |
-| 8 | 触发检测策略 | 否（可先用 SKILL.md 读取推断） | P1 | 待纳入 SPEC |
+| 8 | 触发检测策略 | 否（SDK 可直接检测） | P1 | ✅ 已调研 |
+| 9 | **架构决策：SDK vs CLI** | **是** | **P0** | **待决策** |
 
 ## 行动建议
 
 1. **✅ 已完成**: opencode CLI 调研（输出格式、版本、npm 包名）
-2. **下一步**: 将问题 3-8 的建议写入 SPEC_new.md
-3. **实现时再定**: 触发检测的具体推断规则（需要实际运行 opencode 观察）
+2. **✅ 已完成**: opencode SDK 调研（发现更好的集成方式）
+3. **下一步**: 将问题 3-8 的建议写入 SPEC_new.md
+4. **架构决策**: 是否使用 SDK 替代 CLI（见下方调研结果）
+
+---
+
+## 附录：opencode SDK 调研结果
+
+**调研日期**: 2026-05-14
+
+### 1. SDK 基本信息
+
+| 项目 | 值 |
+|------|-----|
+| 包名 | `@opencode-ai/sdk` |
+| 版本 | `1.14.50` |
+| 位置 | `packages/sdk/js/`（基于 OpenAPI spec 自动生成） |
+| 安装 | `npm install @opencode-ai/sdk` |
+| 架构 | opencode 使用 client/server 架构，SDK 通过 HTTP API 通信 |
+
+### 2. 核心 API
+
+```typescript
+import { createOpencodeClient, createOpencodeServer } from "@opencode-ai/sdk"
+
+// 方式 1: 启动服务器并创建客户端
+const server = await createOpencodeServer()
+const client = createOpencodeClient({ baseUrl: server.url })
+
+// 方式 2: 连接已运行的服务器
+const client = createOpencodeClient({ baseUrl: "http://127.0.0.1:4096" })
+```
+
+**API 模块**:
+
+| 模块 | 功能 |
+|------|------|
+| `client.session` | 会话管理（创建、查询、prompt） |
+| `client.app.skills()` | 获取所有可用 skills |
+| `client.app.agents()` | 获取所有 agents |
+| `client.event.subscribe()` | SSE 事件订阅 |
+| `client.tool.ids()` | 获取 tool 列表 |
+
+### 3. Skill 触发检测（SDK 方案）
+
+**关键发现**: SDK 提供了 `skill` tool 事件，可以直接检测 skill 触发，不需要推断。
+
+```typescript
+async function detectSkillTrigger(client: OpencodeClient, skillName: string): Promise<boolean> {
+  const events = await client.event.subscribe()
+
+  for await (const event of events) {
+    if (event.type === "message.part.updated") {
+      const part = event.properties.part
+
+      // 直接检测 skill tool 调用
+      if (part.type === "tool" && part.tool === "skill") {
+        if (part.state.status === "completed") {
+          if (part.state.input.name === skillName) {
+            return true
+          }
+        }
+      }
+
+      // 检测 subtask 中的 agent 调用
+      if (part.type === "subtask" && part.agent === skillName) {
+        return true
+      }
+    }
+  }
+
+  return false
+}
+```
+
+### 4. CLI vs SDK 对比
+
+| 特性 | CLI (`opencode run --format json`) | SDK (`@opencode-ai/sdk`) |
+|------|-----------------------------------|-------------------------|
+| 事件系统 | 解析 NDJSON 流 | 原生 SSE，类型安全 |
+| 类型定义 | 无 | 完整 TypeScript 类型 |
+| Skill 查询 | 无 | `client.app.skills()` |
+| 触发检测 | 推断（检测 SKILL.md 读取） | 直接（`skill` tool 事件） |
+| 会话管理 | 一次性 | 完整生命周期 |
+| 错误处理 | 解析退出码 | 结构化错误类型 |
+| 并发控制 | 手动管理多进程 | SDK 内置支持 |
+
+### 5. 建议
+
+**推荐使用 SDK 替代 CLI**，理由：
+
+1. **触发检测更精确** - 直接检测 `skill` tool 调用，不需要推断
+2. **类型安全** - 完整的 TypeScript 类型定义，减少解析错误
+3. **事件系统更适合实时监控** - SSE 比解析 NDJSON 流更可靠
+4. **`client.app.skills()` 可替代手动扫描文件系统**
+5. **更好的错误处理** - 结构化错误类型，而不是解析退出码
+
+**依赖变更**:
+
+```json
+{
+  "@opencode-ai/sdk": "^1.14.50"
+  // 移除: opencode CLI 依赖（改为可选，SDK 可以启动内嵌服务器）
+}
+```
+
+**架构影响**:
+
+- Runner 从 `child_process.exec("opencode run ...")` 改为 `client.session.prompt(...)`
+- Trace 从"解析 NDJSON 文件"改为"订阅 SSE 事件并归一化"
+- Skill 扫描从"手动遍历目录"改为"调用 `client.app.skills()`"
+
+**风险**:
+
+- SDK 是 HTTP API，需要 opencode 服务器运行（SDK 可以自动启动）
+- SDK 版本与 opencode 版本需要兼容
+- SDK 的稳定性需要验证（opencode 更新频繁）
+
+### 6. 事实依据
+
+- GitHub: `github.com/sst/opencode` → `packages/sdk/js/`
+- npm: `@opencode-ai/sdk@1.14.50`
+- 类型定义: `packages/sdk/js/src/gen/types.gen.ts`
+- OpenAPI spec: `packages/sdk/openapi.json`
