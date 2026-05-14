@@ -173,53 +173,178 @@ types
 
 ## 6. 分阶段任务
 
+> 每个任务完成后运行验证命令。验证失败则修复，不跳到下一个任务。验证通过则更新 checkbox，继续下一个任务。
+
 ### Phase 0: 项目骨架
 
 **目标：** 建立 TypeScript CLI、测试和目录基线。
 
-**任务：**
+- [ ] 初始化 `package.json`
+  - 文件：`package.json`
+  - 验收：
+    - `name` 为 `skill-eval`
+    - `type` 为 `module`
+    - `bin` 指向 `./dist/cli/index.js`
+    - scripts 包含 `build`、`test`、`dev`
 
-- [ ] 新增 `package.json`、`tsconfig.json`
-- [ ] 添加运行依赖：`@opencode-ai/sdk`、`commander`、`yaml`、`gray-matter`、`ajv`
-- [ ] 新增 `src/index.ts` 和 `src/cli/index.ts`
+- [ ] 初始化 `tsconfig.json`
+  - 文件：`tsconfig.json`
+  - 验收：
+    - `target` 为 `ES2022` 或更高
+    - `module` 为 `ESNext`
+    - `outDir` 为 `./dist`
+    - `rootDir` 为 `./src`
+
+- [ ] 添加运行依赖
+  - 文件：`package.json`
+  - 验证：`npm install`
+  - 验收：
+    - dependencies 包含 `@opencode-ai/sdk`、`commander`、`yaml`、`gray-matter`、`ajv`
+    - devDependencies 包含 `typescript`、`@types/node`、`vitest`
+
+- [ ] 新增 `src/index.ts`
+  - 文件：`src/index.ts`
+  - 验证：`npm run build`
+  - 验收：
+    - 文件存在且可编译
+    - 导出版本号
+
+- [ ] 新增 `src/cli/index.ts`
+  - 文件：`src/cli/index.ts`
+  - 测试：`tests/unit/cli/index.test.ts`
+  - 验证：`npm test -- tests/unit/cli/index.test.ts`
+  - 验收：
+    - 注册 `run`、`scan`、`case`、`report`、`history`、`lint`、`init`、`init-skill`、`hook` 子命令
+    - `--help` 输出包含所有子命令
+
 - [ ] 配置 `vitest`
-- [ ] 新增 `tests/fixtures/`
-- [ ] 新增 `.gitignore`
+  - 文件：`vitest.config.ts`
+  - 验证：`npm test`
+  - 验收：
+    - `npm test` 能运行（即使只有空测试）
+
+- [ ] 新增测试目录和 fixture 目录
+  - 文件：`tests/unit/.gitkeep`、`tests/integration/.gitkeep`、`tests/fixtures/.gitkeep`
+  - 验收：目录存在
+
 - [ ] 新增 `templates/`
+  - 文件：`templates/eval.config.yaml`、`templates/eval.yaml`
+  - 验收：
+    - 文件存在且是合法 YAML
+    - `eval.config.yaml` 包含 `version`、`opencode`、`execution`、`positive_checks`、`negative_checks` 字段
+    - `eval.yaml` 包含 `version`、`suite_id`、`cases` 字段
 
-**验收标准：**
+**Phase 0 验证命令：**
 
-- [ ] `npm run build` 能编译最小项目
-- [ ] `npm test` 能运行最小测试
-- [ ] `skill-eval --help` 能输出命令帮助
+```bash
+npm run build
+npm test
+```
 
 ### Phase 1: 类型、配置与 suite 加载
 
 **目标：** 固化规格中的核心数据模型与配置规则。
 
-**任务：**
+- [ ] 定义核心类型
+  - 文件：`src/core/types.ts`
+  - 测试：`tests/unit/core/types.test.ts`
+  - 验证：`npm test -- tests/unit/core/types.test.ts`
+  - 验收：
+    - 导出 `SkillMeta`、`EvalSuite`、`EvalCase`、`EvalCaseResult`、`EvalResult`
+    - 导出 `ExecutionResult`、`CheckResult`、`CheckConfig`
+    - 导出 `WorkspaceConfig`、`WorkspaceFixture`
 
-- [ ] 定义 `SkillMeta`、`EvalSuite`、`EvalCase`、`EvalCaseResult`、`EvalResult`
-- [ ] 定义 `ExecutionResult`、`TraceEvent`、`ArtifactManifest`，包含 `runnerMode: sdk | cli`、`serverUrl`、可选 stdout/stderr 字段
-- [ ] 实现 `skill-loader`：解析 `SKILL.md` front matter，计算 `skillMdHash` 和 `filesHash`
-- [ ] 实现 `suite-loader`：读取 skill 级 `eval.yaml`
-- [ ] 实现 `config-loader`：加载全局配置、skill 配置并合并
-- [ ] 实现 opencode 配置 schema：`runner`、`sdk_package`、`min_version`、`install_check`、`server.mode`、`server.base_url`、`cli.enabled_as_fallback`、`cli.command`、`cli.version_command`
-- [ ] 实现 `checker_execution.order` 与 `checker_execution.merge_strategy`
+- [ ] 定义 TraceEvent 类型
+  - 文件：`src/runner/types.ts`
+  - 测试：`tests/unit/runner/types.test.ts`
+  - 验证：`npm test -- tests/unit/runner/types.test.ts`
+  - 验收：
+    - 导出 `TraceEvent` 联合类型
+    - 导出 `TraceSkillEvent`、`TraceCommandEvent`、`TraceFileEvent`、`TraceMessageEvent`、`TraceUsageEvent`、`TraceErrorEvent`
+    - 导出 `OpencodeRawEvent`
+
+- [ ] 定义 Checker 接口
+  - 文件：`src/checkers/types.ts`
+  - 测试：`tests/unit/checkers/types.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/types.test.ts`
+  - 验收：
+    - 导出 `Checker`、`CheckerContext`、`CheckResult`、`Evidence`
+    - `CheckResult` 包含 `breakdown` 可选字段
+
+- [ ] 定义 ScoreResult 和 ScoringStrategy
+  - 文件：`src/scorers/types.ts`
+  - 测试：`tests/unit/scorers/types.test.ts`
+  - 验证：`npm test -- tests/unit/scorers/types.test.ts`
+  - 验收：
+    - 导出 `ScoreResult`
+    - 导出 `ScoringStrategy`、`CaseScoreOutput`
+
 - [ ] 实现 snake_case 到 camelCase 转换
-- [ ] 实现 JSON Schema 校验和 `lint` 需要的错误结构
-- [ ] 提供 `templates/eval.config.yaml` 和 `templates/eval.yaml`
+  - 文件：`src/core/config-loader.ts`（工具函数）
+  - 测试：`tests/unit/core/config-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
+  - 验收：
+    - `snakeToCamel('pass_threshold')` 返回 `passThreshold`
+    - `camelToSnake('passThreshold')` 返回 `pass_threshold`
+    - 嵌套对象递归转换
 
-**验收标准：**
+- [ ] 实现 `config-loader`
+  - 文件：`src/core/config-loader.ts`
+  - 测试：`tests/unit/core/config-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
+  - 验收：
+    - 能加载全局 `eval.config.yaml`
+    - 能加载 skill 级 `eval.yaml`
+    - 能合并两者，skill 级覆盖全局
+    - 字段从 snake_case 转为 camelCase
+    - 缺失文件时抛出结构化错误
+    - 非法 YAML 时抛出结构化错误
 
-- [ ] 能加载 fixture skill 和 eval suite
-- [ ] 缺失 `SKILL.md`、非法 YAML、重复 case id 会报结构化错误
-- [ ] skill 级配置能覆盖全局配置
-- [ ] `opencode.runner=sdk` 是模板默认值，CLI fallback 配置可被 schema 校验
-- [ ] case 级 checks 按 id 覆盖 suite 级同名 checks，未覆盖项保留
-- [ ] 配置文件保持 snake_case，内部类型保持 camelCase
+- [ ] 实现 JSON Schema 校验
+  - 文件：`src/core/config-loader.ts`（校验函数）
+  - 测试：`tests/unit/core/config-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/config-loader.test.ts`
+  - 验收：
+    - `positive_checks` 中缺少 `id` 时报校验错误
+    - `opencode.runner` 不是 `sdk` 或 `cli` 时报校验错误
+    - 校验错误包含路径和原因
 
-**验证命令：**
+- [ ] 实现 `skill-loader`
+  - 文件：`src/core/skill-loader.ts`
+  - 测试：`tests/unit/core/skill-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/skill-loader.test.ts`
+  - 验收：
+    - 能解析 SKILL.md 的 front matter（name、description）
+    - 能计算 `skillMdHash`（SHA256）
+    - 能计算 `filesHash`（skill 目录内受跟踪文件的聚合 hash）
+    - 缺失 SKILL.md 时抛出结构化错误
+
+- [ ] 实现 `suite-loader`
+  - 文件：`src/core/suite-loader.ts`
+  - 测试：`tests/unit/core/suite-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/suite-loader.test.ts`
+  - 验收：
+    - 能读取 skill 级 `eval.yaml`
+    - 能解析 `cases` 列表
+    - 重复 case id 时报结构化错误
+    - `positiveChecks` 和 `negativeChecks` 从全局配置继承
+
+- [ ] 实现 `checker_execution.order` 与 `merge_strategy`
+  - 文件：`src/core/suite-loader.ts`（合并逻辑）
+  - 测试：`tests/unit/core/suite-loader.test.ts`
+  - 验证：`npm test -- tests/unit/core/suite-loader.test.ts`
+  - 验收：
+    - case 级 checks 按 id 覆盖 suite 级同名 check
+    - 未覆盖的 suite 级 checks 保留
+    - case 级新增 check 追加到有效集合
+
+- [ ] 提供模板文件
+  - 文件：`templates/eval.config.yaml`、`templates/eval.yaml`
+  - 验收：
+    - `templates/eval.config.yaml` 包含完整配置结构
+    - `templates/eval.yaml` 包含示例 case
+
+**Phase 1 验证命令：**
 
 ```bash
 npm test -- tests/unit/core
@@ -230,31 +355,56 @@ npm run build
 
 **目标：** 建立 case 隔离和 trace 标准化能力。
 
-**任务：**
-
 - [ ] 实现 `workspace-manager`
-- [ ] 创建 `artifacts/workspaces/{run_id}/{case_id}/`
-- [ ] 支持 fixture 注入
-- [ ] 记录 before/after manifest
-- [ ] 实现 `artifacts/runs/{run_id}/cases/{case_id}/` 输出结构
+  - 文件：`src/workspace/workspace-manager.ts`
+  - 测试：`tests/unit/workspace/workspace-manager.test.ts`
+  - 验证：`npm test -- tests/unit/workspace/workspace-manager.test.ts`
+  - 验收：
+    - 能创建 `artifacts/workspaces/{run_id}/{case_id}/`
+    - 能注入 fixture（copy、symlink、template）
+    - 能记录 before/after manifest
+    - 能清理 workspace（根据 `keep_workspaces` 配置）
+
+- [ ] 实现 manifest 生成
+  - 文件：`src/workspace/manifest.ts`
+  - 测试：`tests/unit/workspace/manifest.test.ts`
+  - 验证：`npm test -- tests/unit/workspace/manifest.test.ts`
+  - 验收：
+    - 能生成 `manifest.before.json`
+    - 能生成 `manifest.after.json`
+    - manifest 包含文件路径、大小、SHA256、kind
+
+- [ ] 实现 artifact 输出结构
+  - 文件：`src/workspace/workspace-manager.ts`
+  - 测试：`tests/unit/workspace/workspace-manager.test.ts`
+  - 验证：`npm test -- tests/unit/workspace/workspace-manager.test.ts`
+  - 验收：
+    - 能创建 `artifacts/runs/{run_id}/cases/{case_id}/`
+    - 目录结构包含 `raw-events.jsonl`、`trace.json`、`runner.log`、`manifest.before.json`、`manifest.after.json`、`result.json`
+
 - [ ] 实现 `opencode-trace-adapter`
-- [ ] 将 SDK SSE raw event 和 CLI NDJSON raw event 转为 `TraceEvent[]`
-- [ ] 将 SDK `skill` tool completed 事件映射为 `TraceSkillEvent(action: 'triggered')`
-- [ ] 对未知 event type 跳过，对单条解析失败生成 `TraceErrorEvent`
-- [ ] 将无法判断触发状态表示为 `triggered = null`
-- [ ] 保存 raw events、normalized trace 和 `runner.log`
-- [ ] fixture raw events 标记来源：`sdk-sse` 或 `cli-ndjson`
+  - 文件：`src/runner/opencode-trace-adapter.ts`
+  - 测试：`tests/unit/runner/opencode-trace-adapter.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-trace-adapter.test.ts`
+  - 验收：
+    - 能将 SDK SSE raw event 转为 `TraceEvent[]`
+    - 能将 CLI NDJSON raw event 转为 `TraceEvent[]`
+    - SDK `skill` tool completed 事件映射为 `TraceSkillEvent(action: 'triggered')`
+    - 未知 event type 跳过，不报错
+    - 单条解析失败生成 `TraceErrorEvent`
+    - 无法判断触发状态时 `triggered = null`
+    - 原始 raw events 保存到 `raw-events.jsonl`
 
-**验收标准：**
+- [ ] 创建 fixture 测试数据
+  - 文件：`tests/fixtures/opencode-events/tp-explicit-create/raw-events.jsonl` 等
+  - 测试：`tests/unit/runner/opencode-trace-adapter.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-trace-adapter.test.ts`
+  - 验收：
+    - fixture 包含 TP、TN、FP、FN 四种场景
+    - 每个 fixture 有 `raw-events.jsonl`、`manifest.before.json`、`manifest.after.json`、`expected.json`
+    - `raw-events.jsonl` 标记来源：`sdk-sse` 或 `cli-ndjson`
 
-- [ ] 每个 case 都有独立 workspace
-- [ ] before/after manifest 可稳定生成
-- [ ] adapter 对未知 event 不崩溃，并保留 raw events
-- [ ] SDK `skill` tool 事件能稳定判定目标 skill 触发
-- [ ] CLI fallback 事件缺失时能退回 `SKILL.md` 读取、文本引用或配置 event path 推断
-- [ ] `triggered = null` 不允许默默通过
-
-**验证命令：**
+**Phase 2 验证命令：**
 
 ```bash
 npm test -- tests/unit/workspace tests/unit/runner
@@ -264,36 +414,55 @@ npm test -- tests/unit/workspace tests/unit/runner
 
 **目标：** 通过 SDK-first runner 执行真实 opencode case，并完整保存执行证据；CLI runner 作为 fallback。
 
-**任务：**
+- [ ] 实现 `opencode-runner` 外观
+  - 文件：`src/runner/opencode-runner.ts`
+  - 测试：`tests/unit/runner/opencode-runner.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-runner.test.ts`
+  - 验收：
+    - 根据 `opencode.runner` 配置选择 SDK 或 CLI
+    - 返回 `ExecutionResult`
 
-- [ ] 实现 `opencode-runner` 外观，根据 `opencode.runner` 选择 SDK 或 CLI
 - [ ] 实现 `opencode-sdk-runner`
-- [ ] 支持 `server.mode=auto`：启动本地 opencode server，记录 `serverUrl`，结束后关闭
-- [ ] 支持 `server.mode=external`：连接 `server.base_url`，不负责启动或关闭外部 server
-- [ ] 创建独立 session，发送 prompt case，订阅 event stream 并持续写入 raw events
-- [ ] 支持 `model`、`agent`
-- [ ] 支持 timeout、取消 SDK session、清理 auto server
-- [ ] SDK 包缺失、server 启动失败、外部 server 不可用或版本不兼容时返回结构化运行错误
-- [ ] 实现 install check：SDK 路径检查 SDK 包版本和 server 兼容性；CLI 路径执行 `cli.version_command`
-- [ ] 实现 `opencode-cli-runner` fallback
-- [ ] CLI fallback 组装基础命令 `opencode run --format json --dir <workspace> "<prompt>"`
-- [ ] CLI fallback 支持 `--model`、`--agent`、`--print-logs`、`--log-level`
-- [ ] 支持显式配置 `--dangerously-skip-permissions`
-- [ ] 捕获 raw event、runner log、duration、token usage；CLI fallback 额外捕获 stdout、stderr、exit code
-- [ ] CLI fallback 实现 timeout 和子进程终止
-- [ ] 执行错误转为 `ExecutionResult` 与 `TraceErrorEvent`
+  - 文件：`src/runner/opencode-sdk-runner.ts`
+  - 测试：`tests/unit/runner/opencode-sdk-runner.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-sdk-runner.test.ts`
+  - 验收：
+    - `server.mode=auto` 时启动本地 server，记录 `serverUrl`，结束后关闭
+    - `server.mode=external` 时连接 `server.base_url`
+    - 创建独立 session，发送 prompt，订阅 event stream
+    - 支持 `model`、`agent` 配置
+    - timeout 后取消 session
+    - SDK 包缺失时返回结构化错误
 
-**验收标准：**
+- [ ] 实现 install check
+  - 文件：`src/runner/opencode-runner.ts`
+  - 测试：`tests/unit/runner/opencode-runner.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-runner.test.ts`
+  - 验收：
+    - SDK 路径检查 SDK 包版本
+    - CLI 路径执行 `opencode --version`
+    - 版本不满足时返回结构化错误
 
-- [ ] 默认不启用 `--dangerously-skip-permissions`
-- [ ] runner 不允许 workspace 逃逸 `workspace_root`
-- [ ] SDK runner 每个 case 使用独立 session，不复用 case workspace
-- [ ] timeout 后 SDK session 被取消；CLI fallback 进程被终止
-- [ ] `server.mode=auto` 在成功、失败、中断后都会关闭 server
-- [ ] raw events、trace、runner log 都有稳定路径；CLI fallback 的 stdout/stderr 有稳定路径
-- [ ] SDK `client.app.skills()` 只用于验证 runtime 可见性，不替代本地 skill 文件扫描
+- [ ] 实现 `opencode-cli-runner`
+  - 文件：`src/runner/opencode-cli-runner.ts`
+  - 测试：`tests/unit/runner/opencode-cli-runner.test.ts`
+  - 验证：`npm test -- tests/unit/runner/opencode-cli-runner.test.ts`
+  - 验收：
+    - 组装 `opencode run --format json --dir <workspace> "<prompt>"`
+    - 支持 `--model`、`--agent`、`--print-logs`、`--log-level`
+    - 默认不启用 `--dangerously-skip-permissions`
+    - 捕获 stdout、stderr、exit code、raw events
+    - timeout 后终止子进程
 
-**验证命令：**
+- [ ] 创建 e2e 测试
+  - 文件：`tests/integration/opencode-runner.test.ts`
+  - 验证：`SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts`
+  - 验收：
+    - 默认不运行（需环境变量开启）
+    - 能通过 SDK 执行一个简单 prompt
+    - 能通过 CLI 执行一个简单 prompt
+
+**Phase 3 验证命令：**
 
 ```bash
 npm test -- tests/unit/runner
@@ -304,33 +473,103 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
 
 **目标：** 实现确定性判定能力。
 
-**任务：**
-
-- [ ] 定义 `Checker`、`CheckerContext`、`CheckResult`、`Evidence`
 - [ ] 实现 checker registry
-- [ ] 实现 `trigger`
-- [ ] 实现 `skill-structure`
-- [ ] 实现 `artifact-exists`
-- [ ] 实现 `command-exec`
-- [ ] 实现 `exec-order`
-- [ ] 实现 `output-format`
-- [ ] 实现 `side-effects`
-- [ ] 实现 `efficiency`
-- [ ] 实现正例和负例的默认 checker 选择与权重
-- [ ] 实现 checker 默认执行顺序：`trigger -> skill-structure -> artifact-exists -> command-exec -> exec-order -> output-format -> side-effects -> efficiency`
-- [ ] 实现正例 trigger 门控：未触发时后续正例任务类 checker 可跳过并记录 skipped
-- [ ] 实现负例误触发后仍运行 `side-effects`
+  - 文件：`src/checkers/index.ts`
+  - 测试：`tests/unit/checkers/index.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/index.test.ts`
+  - 验收：
+    - 能按 id 注册 checker
+    - 能按 id 获取 checker
+    - 能按 `checker_execution.order` 排序执行
 
-**验收标准：**
+- [ ] 实现 `trigger` checker
+  - 文件：`src/checkers/trigger.ts`
+  - 测试：`tests/unit/checkers/trigger.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/trigger.test.ts`
+  - 验收：
+    - `shouldTrigger=true` 且 `triggered=true` → passed
+    - `shouldTrigger=false` 且 `triggered=false` → passed
+    - 其他情况 → failed
+    - `triggered=null` → execution error
 
-- [ ] required checker 失败时 case 必定失败
-- [ ] 非 required checker 失败只影响分数和报告
-- [ ] 负例默认只检查未误触发和 forbidden side effects
-- [ ] `artifact-exists` 和 `side-effects` 可检查同一 manifest，但失败原因分开报告
-- [ ] 每个失败 checker 都返回 evidence
-- [ ] checker 默认不执行产物中的任意脚本
+- [ ] 实现 `skill-structure` checker
+  - 文件：`src/checkers/skill-structure.ts`
+  - 测试：`tests/unit/checkers/skill-structure.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/skill-structure.test.ts`
+  - 验收：
+    - 检查 SKILL.md 存在
+    - 检查 front matter 包含 name、description
+    - 检查参数文档、适用范围、使用示例等 TRACE 维度
+    - 返回 `breakdown` 字段，包含每个检查项的状态
+    - score = 通过检查项数 / 总检查项数 × 100
 
-**验证命令：**
+- [ ] 实现 `artifact-exists` checker
+  - 文件：`src/checkers/artifact-exists.ts`
+  - 测试：`tests/unit/checkers/artifact-exists.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/artifact-exists.test.ts`
+  - 验收：
+    - 检查 `expectedArtifacts` 中的文件是否存在于 manifest
+    - 返回 `breakdown` 字段，包含每个文件的状态
+    - score = 存在文件数 / 期望文件数 × 100
+
+- [ ] 实现 `command-exec` checker
+  - 文件：`src/checkers/command-exec.ts`
+  - 测试：`tests/unit/checkers/command-exec.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/command-exec.test.ts`
+  - 验收：
+    - 检查 trace 中是否执行了 `expectedCommands`
+    - 支持 substring 匹配
+    - score = 匹配命令数 / 期望命令数 × 100
+
+- [ ] 实现 `exec-order` checker
+  - 文件：`src/checkers/exec-order.ts`
+  - 测试：`tests/unit/checkers/exec-order.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/exec-order.test.ts`
+  - 验收：
+    - 检查命令是否按期望顺序执行
+    - 支持 strict 和非 strict 模式
+    - score = 最长公共子序列长度 / 期望序列长度 × 100
+
+- [ ] 实现 `output-format` checker
+  - 文件：`src/checkers/output-format.ts`
+  - 测试：`tests/unit/checkers/output-format.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/output-format.test.ts`
+  - 验收：
+    - 支持 JSON Schema 校验
+    - 支持 regex 校验
+    - score = 通过校验项数 / 总校验项数 × 100
+
+- [ ] 实现 `side-effects` checker
+  - 文件：`src/checkers/side-effects.ts`
+  - 测试：`tests/unit/checkers/side-effects.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/side-effects.test.ts`
+  - 验收：
+    - 检查 forbidden artifacts 是否存在
+    - 检查意外文件写入
+    - 检查删除行为
+    - 无 forbidden 副作用 → 100，否则 → 0
+
+- [ ] 实现 `efficiency` checker
+  - 文件：`src/checkers/efficiency.ts`
+  - 测试：`tests/unit/checkers/efficiency.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/efficiency.test.ts`
+  - 验收：
+    - 检查命令数量是否超过 `max_commands`
+    - 检查 token 数是否超过 `max_total_tokens`
+    - 超出按比例扣减
+    - 返回 `breakdown` 字段，包含各指标状态
+
+- [ ] 实现正例/负例 checker 选择逻辑
+  - 文件：`src/checkers/index.ts`
+  - 测试：`tests/unit/checkers/index.test.ts`
+  - 验证：`npm test -- tests/unit/checkers/index.test.ts`
+  - 验收：
+    - 正例使用 `positiveChecks`
+    - 负例使用 `negativeChecks`
+    - 正例 trigger 门控：未触发时后续 checker 跳过并记录 skipped
+    - 负例误触发后仍运行 `side-effects`
+
+**Phase 4 验证命令：**
 
 ```bash
 npm test -- tests/unit/checkers
@@ -340,34 +579,55 @@ npm test -- tests/unit/checkers
 
 **目标：** 串联 loader、workspace、runner、adapter、checker 和 scoring。
 
-**任务：**
-
 - [ ] 实现 evaluator 主流程
-- [ ] 实现单 case 流程：workspace -> runner -> adapter -> manifest -> checkers -> result
-- [ ] 实现 case 并发，默认并发为 2
-- [ ] 实现 fail strategy：`abort`、`continue`、`retry`
-- [ ] `continue`：当前 case 标记 failed 或 execution error 后继续后续 case
-- [ ] `abort`：当前 case 完整收尾并保存 artifacts 后停止后续 case
-- [ ] `retry`：完整 case 重试，包括重建 workspace、重新运行 runner、重新执行 checks
-- [ ] 实现 `case_score`、`case_passed`
-- [ ] 实现 `suite_score`、`suite_passed`
-- [ ] 实现 trigger matrix：TP/TN/FP/FN
-- [ ] 处理中断和部分失败，保留已完成 artifacts
+  - 文件：`src/core/evaluator.ts`
+  - 测试：`tests/unit/core/evaluator.test.ts`
+  - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
+  - 验收：
+    - 能串联 loader → workspace → runner → adapter → manifest → checkers → result
+    - 能处理单个 case
 
-**验收标准：**
+- [ ] 实现 case 并发
+  - 文件：`src/core/evaluator.ts`
+  - 测试：`tests/unit/core/evaluator.test.ts`
+  - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
+  - 验收：
+    - 默认并发为 2
+    - 每个 case 独立 workspace
 
-- [ ] 正例 triggered 且 required checks 通过时 case 通过
-- [ ] 正例未触发记录 false negative
-- [ ] 负例未触发且无 forbidden side effects 时 case 通过
-- [ ] 负例误触发记录 false positive
-- [ ] 负例误触发时仍执行 side-effects 并在报告中展示副作用证据
-- [ ] `triggered = null` 标记 execution error，不进入 trigger accuracy 分母
-- [ ] suite 通过条件符合 `pass_threshold` 与 `required_case_pass_rate`
+- [ ] 实现 fail strategy
+  - 文件：`src/core/evaluator.ts`
+  - 测试：`tests/unit/core/evaluator.test.ts`
+  - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
+  - 验收：
+    - `continue`：当前 case 标记 failed 后继续后续 case
+    - `abort`：当前 case 完整收尾后停止后续 case
+    - `retry`：重试整个 case，重试次数由 `retry_count` 控制
 
-**验证命令：**
+- [ ] 实现评分逻辑
+  - 文件：`src/core/scoring.ts`
+  - 测试：`tests/unit/core/scoring.test.ts`
+  - 验证：`npm test -- tests/unit/core/scoring.test.ts`
+  - 验收：
+    - `case_score = sum(check_score * check_weight) / sum(enabled_check_weight)`
+    - required checker 失败时 `case_passed = false`
+    - `suite_score = average(required case_scores)`
+    - trigger matrix 正确计算 TP/TN/FP/FN
+
+- [ ] 创建 fixture 集成测试
+  - 文件：`tests/integration/evaluator-fixtures.test.ts`
+  - 验证：`npm test -- tests/integration/evaluator-fixtures.test.ts`
+  - 验收：
+    - 使用 fixture raw events 跑完整 evaluator
+    - TP：正例触发且产物通过
+    - FN：正例未触发
+    - TN：负例未触发且无副作用
+    - FP：负例误触发
+
+**Phase 5 验证命令：**
 
 ```bash
-npm test -- tests/unit/core/evaluator.test.ts
+npm test -- tests/unit/core/evaluator.test.ts tests/unit/core/scoring.test.ts
 npm test -- tests/integration/evaluator-fixtures.test.ts
 ```
 
@@ -375,30 +635,58 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
 
 **目标：** 让结果可被 CI 消费，也能让人快速定位失败原因。
 
-**任务：**
+- [ ] 实现 JSON report
+  - 文件：`src/report/json.ts`
+  - 测试：`tests/unit/report/json.test.ts`
+  - 验证：`npm test -- tests/unit/report/json.test.ts`
+  - 验收：
+    - 序列化 `EvalResult`，字段使用 snake_case
+    - 输出到 `reports/{skill-name}.json`
 
-- [ ] 实现 JSON report，字段使用 snake_case
 - [ ] 实现 Markdown report
-- [ ] 报告包含总览、trigger matrix、case 表、失败详情、evidence、artifact 路径
-- [ ] 实现 history store：`history/{skill_name}/{run_id}.json`，存储完整 `EvalResult`
+  - 文件：`src/report/markdown.ts`
+  - 测试：`tests/unit/report/markdown.test.ts`
+  - 验证：`npm test -- tests/unit/report/markdown.test.ts`
+  - 验收：
+    - 包含总览、trigger matrix、case 表、失败详情、evidence、artifact 路径
+    - 输出到 `reports/{skill-name}.md`
+
+- [ ] 实现 history store
+  - 文件：`src/history/store.ts`
+  - 测试：`tests/unit/history/store.test.ts`
+  - 验证：`npm test -- tests/unit/history/store.test.ts`
+  - 验收：
+    - 存储完整 `EvalResult` 到 `history/{skill_name}/{run_id}.json`
+    - 能读取历史记录
+    - 能列出历史记录
+
 - [ ] 实现 history diff
-- [ ] 实现 cache key
-- [ ] cache key 覆盖 workspace fixture hash、opencode SDK/server/CLI version、runner config hash
-- [ ] 支持 `--force`
-- [ ] 执行错误不写入成功缓存
-- [ ] `run` 和 `scan` 默认按 `output.formats` 生成报告
-- [ ] `report <skill-name>` 从历史 `EvalResult` 重新渲染，不重新运行 eval 或 opencode
+  - 文件：`src/history/diff.ts`
+  - 测试：`tests/unit/history/diff.test.ts`
+  - 验证：`npm test -- tests/unit/history/diff.test.ts`
+  - 验收：
+    - 能比较两次运行的结果差异
+    - 输出分数变化、case 通过状态变化
 
-**验收标准：**
+- [ ] 实现 cache
+  - 文件：`src/history/cache.ts`
+  - 测试：`tests/unit/history/cache.test.ts`
+  - 验证：`npm test -- tests/unit/history/cache.test.ts`
+  - 验收：
+    - cache key 覆盖 skillMdHash、filesHash、configHash、suiteHash、workspaceFixtureHash、rubricsHash、toolVersion、opencodeVersion、runnerConfigHash、scoringStrategyHash
+    - `--force` 绕过缓存
+    - 执行错误不写入成功缓存
+    - cache 命中小于 1 秒
 
-- [ ] JSON 报告可被 CI 读取
-- [ ] Markdown 报告可定位失败 checker 和 evidence
-- [ ] cache 命中小于 1 秒
-- [ ] 修改 case、rubric、workspace fixture、runner config 或 opencode SDK/server/CLI 版本会使 cache 失效
-- [ ] 环境变量和外部服务非确定性默认不进入 cache key，用户可用 `--force` 绕过缓存
-- [ ] 旧历史可以用当前报告模板重新生成报告
+- [ ] 创建缓存集成测试
+  - 文件：`tests/integration/cache.test.ts`
+  - 验证：`npm test -- tests/integration/cache.test.ts`
+  - 验收：
+    - 修改 case 使 cache 失效
+    - 修改 runner config 使 cache 失效
+    - `--force` 绕过缓存
 
-**验证命令：**
+**Phase 6 验证命令：**
 
 ```bash
 npm test -- tests/unit/report tests/unit/history
@@ -409,31 +697,83 @@ npm test -- tests/integration/cache.test.ts
 
 **目标：** 暴露规格要求的命令行入口。
 
-**任务：**
+- [ ] 实现 `run` 命令
+  - 文件：`src/cli/commands/run.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval run <skill-path>` 运行多个 cases
+    - 支持 `--case` 只运行指定 case
+    - 支持 `--force`、`--concurrency`、`--verbose`、`--quiet`
 
-- [ ] 实现 `run <skill-path>`
-- [ ] 实现 `scan <dir>`
-- [ ] 实现 `case <skill-path> <case-id>`
-- [ ] 实现 `report <skill-name>`
-- [ ] 实现 `history <skill-name>`
-- [ ] 实现 `lint [path]`
-- [ ] 实现 `init`
-- [ ] 实现 `init-skill <skill-path>`
-- [ ] 实现 `hook install`
-- [ ] 实现通用选项：`--config`、`--output`、`--format`、`--force`、`--case`、`--concurrency`、`--verbose`、`--quiet`
-- [ ] 实现退出码：0 通过，1 eval 完成但未通过，2 运行或配置错误
+- [ ] 实现 `scan` 命令
+  - 文件：`src/cli/commands/scan.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval scan <dir>` 扫描目录下所有 skills 并运行 eval suite
 
-**验收标准：**
+- [ ] 实现 `case` 命令
+  - 文件：`src/cli/commands/case.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval case <skill-path> <case-id>` 只运行指定 case
 
-- [ ] `skill-eval init` 能生成全局配置模板
-- [ ] `skill-eval init-skill <path>` 能生成 skill 级 eval 模板
-- [ ] `skill-eval run <skill-path>` 能运行多个 cases
-- [ ] `skill-eval case <skill-path> <case-id>` 只运行目标 case
-- [ ] `skill-eval report <skill-name>` 只重渲染历史结果，不启动 opencode
-- [ ] `skill-eval lint` 能报告配置错误
-- [ ] CLI 退出码符合规格
+- [ ] 实现 `report` 命令
+  - 文件：`src/cli/commands/report.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval report <skill-name>` 从历史重新渲染报告
+    - 不启动 opencode
 
-**验证命令：**
+- [ ] 实现 `history` 命令
+  - 文件：`src/cli/commands/history.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval history <skill-name>` 显示历史结果和趋势
+
+- [ ] 实现 `lint` 命令
+  - 文件：`src/cli/commands/lint.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval lint [path]` 校验配置文件
+    - 报告结构化错误
+
+- [ ] 实现 `init` 命令
+  - 文件：`src/cli/commands/init.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval init` 生成全局配置模板到当前目录
+
+- [ ] 实现 `init-skill` 命令
+  - 文件：`src/cli/commands/init-skill.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval init-skill <skill-path>` 生成 skill 级 eval 模板
+
+- [ ] 实现 `hook` 命令
+  - 文件：`src/cli/commands/hook.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - `skill-eval hook install` 安装 git hooks
+
+- [ ] 实现通用选项和退出码
+  - 文件：`src/cli/index.ts`
+  - 测试：`tests/integration/cli.test.ts`
+  - 验证：`npm test -- tests/integration/cli.test.ts`
+  - 验收：
+    - 退出码 0：通过
+    - 退出码 1：eval 完成但未通过
+    - 退出码 2：运行或配置错误
+
+**Phase 7 验证命令：**
 
 ```bash
 npm test -- tests/integration/cli.test.ts
@@ -444,23 +784,47 @@ npm run build
 
 **目标：** 支持团队在 commit/push 前自动运行相关 skill eval，同时保持安全默认值。
 
-**任务：**
+- [ ] 实现 pre-commit hook
+  - 文件：`src/hooks/install.ts`
+  - 测试：`tests/unit/hooks/install.test.ts`
+  - 验证：`npm test -- tests/unit/hooks/install.test.ts`
+  - 验收：
+    - 检测 staged changes 中变更的 skill 目录
+    - 对变更的 skill 运行 required cases
+    - 失败则阻止 commit
 
-- [ ] pre-commit 检测 staged changes 中变更的 skill 目录，运行 required cases
-- [ ] pre-push 检测相对 upstream 变更的 skill 目录，运行完整 suite
-- [ ] 支持 `SKILL_EVAL_SKIP=1`
-- [ ] 报告隐藏 API key、token、secret 环境变量
-- [ ] workspace 路径校验，禁止逃逸 `workspace_root`
-- [ ] 文档说明 hook 行为和跳过方式
+- [ ] 实现 pre-push hook
+  - 文件：`src/hooks/install.ts`
+  - 测试：`tests/unit/hooks/install.test.ts`
+  - 验证：`npm test -- tests/unit/hooks/install.test.ts`
+  - 验收：
+    - 检测本地分支相对 upstream 变更的 skill 目录
+    - 对所有变更 skill 运行完整 suite
+    - 失败则阻止 push
 
-**验收标准：**
+- [ ] 实现 `SKILL_EVAL_SKIP` 环境变量
+  - 文件：`src/hooks/install.ts`
+  - 测试：`tests/unit/hooks/install.test.ts`
+  - 验证：`npm test -- tests/unit/hooks/install.test.ts`
+  - 验收：
+    - `SKILL_EVAL_SKIP=1` 时跳过 hook
 
-- [ ] 变更 skill 且 eval 失败时 hook 阻止 commit/push
-- [ ] `SKILL_EVAL_SKIP=1` 可跳过 hook
-- [ ] hook 只处理变更的 skill
-- [ ] 报告不打印常见 secret
+- [ ] 实现安全硬化
+  - 文件：`src/report/markdown.ts`、`src/report/json.ts`
+  - 测试：`tests/unit/report/markdown.test.ts`
+  - 验证：`npm test -- tests/unit/report/markdown.test.ts`
+  - 验收：
+    - 报告不打印 API key、token、secret 环境变量
+    - workspace 路径不允许逃逸 `workspace_root`
 
-**验证命令：**
+- [ ] 创建 hook 集成测试
+  - 文件：`tests/integration/hooks.test.ts`
+  - 验证：`npm test -- tests/integration/hooks.test.ts`
+  - 验收：
+    - 变更 skill 且 eval 失败时 hook 阻止 commit
+    - `SKILL_EVAL_SKIP=1` 可跳过
+
+**Phase 8 验证命令：**
 
 ```bash
 npm test -- tests/unit/hooks tests/integration/hooks.test.ts
@@ -470,24 +834,26 @@ npm test -- tests/unit/hooks tests/integration/hooks.test.ts
 
 **目标：** 在确定性闭环稳定后，加入只读模型评分能力。此阶段不阻塞 deterministic MVP。
 
-**任务：**
-
-- [ ] 定义 `ScoreResult`
 - [ ] 新增 `rubric-result.schema.json`
+  - 文件：`src/scorers/schemas/rubric-result.schema.json`
+  - 测试：`tests/unit/scorers/rubric-scorer.test.ts`
+  - 验证：`npm test -- tests/unit/scorers/rubric-scorer.test.ts`
+  - 验收：
+    - schema 定义 `overall_pass`、`score`、`checks` 字段
+    - `score` 范围 0-100
+
 - [ ] 实现 `rubric-scorer`
-- [ ] 评分 prompt 引用 case、rubric、产物路径和 trace 摘要
-- [ ] 返回 JSON 必须通过 schema 校验，失败最多重试一次
-- [ ] scorer 失败不得覆盖 required checker 失败
-- [ ] 默认 `scoring.enabled = false`
+  - 文件：`src/scorers/rubric-scorer.ts`
+  - 测试：`tests/unit/scorers/rubric-scorer.test.ts`
+  - 验证：`npm test -- tests/unit/scorers/rubric-scorer.test.ts`
+  - 验收：
+    - 评分 prompt 引用 case、rubric、产物路径和 trace 摘要
+    - 返回 JSON 必须通过 schema 校验
+    - 校验失败最多重试一次
+    - scorer 使用只读 workspace
+    - 默认 `scoring.enabled = false` 时不调用
 
-**验收标准：**
-
-- [ ] scoring 关闭时 evaluator 不调用 scorer
-- [ ] scoring 开启时结果写入 case result 和报告
-- [ ] schema 校验失败有明确错误和 raw output 文件
-- [ ] scorer 使用只读 workspace
-
-**验证命令：**
+**Phase 9 验证命令：**
 
 ```bash
 npm test -- tests/unit/scorers
