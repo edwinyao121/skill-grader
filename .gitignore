@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# 编译产物
+dist/
+
+# 运行产物
+artifacts/
+history/
+reports/
+.eval-cache.json
+
+# 外部安装的 skills（由 skills-lock.json 管理）
+.agents/skills/
+skills-lock.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

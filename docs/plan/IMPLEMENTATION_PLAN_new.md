@@ -1,6 +1,6 @@
 # Skill Evaluator v1 实现计划
 
-本文档基于 `docs/SPEC.md` 和旧版 `docs/plan/IMPLEMENTATION_PLAN.md` 生成，用于指导 `skill-eval` 第一版实现。第一版聚焦 opencode skills 的真实运行评估：prompt case -> opencode session -> trace + artifacts -> checks -> case score -> suite score。
+本文档基于 `docs/SPEC.md` 生成，用于指导 `skill-eval` 第一版实现。第一版聚焦 opencode skills 的真实运行评估：prompt case -> opencode session -> trace + artifacts -> checks -> case score -> suite score。
 
 开发前请先阅读 `docs/SPEC.md` 了解产品全局和规格文档索引，再按需深入 `docs/spec/` 下的子文档。
 
