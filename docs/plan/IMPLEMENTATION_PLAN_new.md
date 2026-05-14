@@ -1,6 +1,8 @@
 # Skill Evaluator v1 实现计划
 
-本文档基于 `docs/SPEC_new.md` 和旧版 `docs/plan/IMPLEMENTATION_PLAN.md` 生成，用于指导 `skill-eval` 第一版实现。第一版聚焦 opencode skills 的真实运行评估：prompt case -> opencode session -> trace + artifacts -> checks -> case score -> suite score。
+本文档基于 `docs/SPEC.md` 和旧版 `docs/plan/IMPLEMENTATION_PLAN.md` 生成，用于指导 `skill-eval` 第一版实现。第一版聚焦 opencode skills 的真实运行评估：prompt case -> opencode session -> trace + artifacts -> checks -> case score -> suite score。
+
+开发前请先阅读 `docs/SPEC.md` 了解产品全局和规格文档索引，再按需深入 `docs/spec/` 下的子文档。
 
 ## 1. 第一版范围
 
@@ -53,7 +55,7 @@
 
 | 决策 | 选择 | 理由 |
 | --- | --- | --- |
-| Runtime | 第一版只支持 opencode | 与 `SPEC_new.md` 范围一致，避免过早抽象 |
+| Runtime | 第一版只支持 opencode | 与 `SPEC.md` 范围一致，避免过早抽象 |
 | Runner 边界 | SDK-first，CLI fallback；CLI 不暴露多 runner | SDK 提供 session/event API 和更精确的 skill tool 事件，CLI 保留为兼容与对照路径 |
 | Trace 契约 | SDK SSE 与 CLI NDJSON raw events 都必须经 adapter 转为内部事件 | checker 依赖稳定结构，不能直接绑定 opencode 原始字段 |
 | 配置字段 | YAML 使用 snake_case，TS 内部使用 camelCase | 保持配置可读，同时让代码类型自然 |
@@ -578,7 +580,7 @@ tests/fixtures/
 - [ ] `skill-eval init-skill <path>` 能生成 skill 级 eval 模板
 - [ ] `skill-eval run <skill-path>` 能运行多个 prompt cases
 - [ ] 每个 case 都保存 raw events、trace、runner log、manifest、result；CLI fallback 额外保存 stdout/stderr
-- [ ] 正例和负例触发判定符合 `docs/SPEC_new.md` 第 2 节语义
+- [ ] 正例和负例触发判定符合 `docs/spec/semantics.md` 判定语义
 - [ ] JSON 报告能被 CI 读取
 - [ ] Markdown 报告能定位失败 case 和 evidence
 - [ ] 至少一套 fixture 覆盖 TP/TN/FP/FN
