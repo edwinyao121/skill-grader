@@ -124,7 +124,7 @@ chore: 新增 .gitignore
 
 同一个 Phase 中如果出现 **3 次以上验证失败**，立即停止开发：
 
-1. 将问题记录到 `docs/problems.md`，格式如下：
+1. 将问题记录到 `docs/problem/problems.md`，格式参照 `docs/problem/TEMPLATE.md`：
    - Phase 编号和任务名
    - 每次失败的原因
    - 已尝试的修复方式
