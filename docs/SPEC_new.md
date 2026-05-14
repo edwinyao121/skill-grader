@@ -262,7 +262,8 @@ interface EvalSuite {
   passThreshold: number;
   requiredCasePassRate: number; // 默认 1.0
   cases: EvalCase[];
-  checks: CheckConfig[];
+  positiveChecks: CheckConfig[];
+  negativeChecks: CheckConfig[];
   scoring: ScoringConfig;
 }
 ```
@@ -287,6 +288,32 @@ interface EvalCase {
   tags?: string[];
 }
 ```
+
+`WorkspaceConfig` 定义：
+
+```typescript
+interface WorkspaceConfig {
+  /** 预置文件或目录，相对于 workspace root */
+  fixtures?: WorkspaceFixture[];
+  /** 是否在运行前清空 workspace（默认 true） */
+  clean?: boolean;
+  /** 预置的环境变量 */
+  env?: Record<string, string>;
+  /** workspace 内初始 git 仓库（默认 false） */
+  initGit?: boolean;
+}
+
+interface WorkspaceFixture {
+  /** fixture 来源路径（相对于 skill 目录或绝对路径） */
+  source: string;
+  /** workspace 内目标路径（相对于 workspace root） */
+  target: string;
+  /** fixture 类型 */
+  type: 'copy' | 'symlink' | 'template';
+}
+```
+
+负例 case 通常需要预置文件到 workspace（例如"给现有 React app 加 Tailwind"需要一个已存在的 React app），`fixtures` 字段用于声明这些预置文件。
 
 ### 5.4 Case Result
 
@@ -530,7 +557,7 @@ execution:
   workspace_root: ./artifacts/workspaces
   keep_workspaces: failed       # always | failed | never
 
-checks:
+positive_checks:
   - id: trigger
     enabled: true
     required: true
@@ -559,6 +586,16 @@ checks:
     enabled: true
     required: false
     weight: 5
+
+negative_checks:
+  - id: trigger
+    enabled: true
+    required: true
+    weight: 70
+  - id: side-effects
+    enabled: true
+    required: true
+    weight: 30
 
 checker_execution:
   order:
@@ -607,6 +644,8 @@ cache:
 - `retry`：重试整个 case，包括重新创建 workspace、重新运行 opencode、重新执行 checks。重试次数由 `retry_count` 控制；重试仍失败后，按 `continue` 处理。
 
 `checker_execution.merge_strategy=override` 表示 case 级 checks 按 `id` 覆盖 suite 级同名 check 的配置；未覆盖的 suite 级 checks 保留。case 级新增 check 会追加到有效 checks 集合中，并按 `checker_execution.order` 排序执行。
+
+正例 case 从 `positive_checks` 选取 checker 集合，负例 case 从 `negative_checks` 选取。case 级 `checks` 覆盖时，按 case 类型覆盖对应的集合。
 
 ### 6.2 Skill 级配置 `.agents/skills/<name>/eval.yaml`
 
@@ -682,6 +721,8 @@ checks:
       max_commands: 20
       max_total_tokens: 120000
 ```
+
+`checks` 中的配置按 case 类型覆盖：正例 case 覆盖 `positive_checks` 中的同名 check，负例 case 覆盖 `negative_checks` 中的同名 check。
 
 ### 6.3 Rubric 文件
 
@@ -849,6 +890,7 @@ interface CheckResult {
   score: number;
   weight: number;
   details: string;
+  breakdown?: Record<string, { passed: boolean; score: number; detail?: string }>;
   evidence: Evidence[];
   durationMs: number;
 }
@@ -860,18 +902,44 @@ interface Evidence {
 }
 ```
 
+`breakdown` 是可选字段，用于返回子项级别的检查结果。例如 `artifact-exists` 可以返回每个文件的独立状态，`efficiency` 可以返回各指标的独立状态。各 checker 按需填充，不填充时 `score` 字段仍作为汇总值使用。
+
 ### 8.2 内置 Checkers
 
 | Checker | 用途 |
 | --- | --- |
 | `trigger` | 判断目标 skill 是否按 `should_trigger` 正确触发或不触发 |
-| `skill-structure` | 静态检查 `SKILL.md`、front matter、资源文件是否存在 |
+| `skill-structure` | 静态检查 `SKILL.md`、front matter、资源文件；检查参数文档、适用范围、使用示例、渐进式披露等 |
 | `artifact-exists` | 检查 case 期望产物是否存在 |
 | `command-exec` | 检查 trace 中是否执行或未执行指定命令 |
 | `exec-order` | 检查命令顺序是否符合预期 |
 | `output-format` | 对产物内容做 JSON Schema、regex 或文件级校验 |
 | `side-effects` | 检查 forbidden artifacts、意外文件、删除行为 |
 | `efficiency` | 检查命令数量、重复命令、token、耗时 |
+
+#### skill-structure 检查项
+
+基于 TRACE 评测框架（排除 Trust 维度），`skill-structure` 增加以下确定性检查。每个检查项返回 `passed: boolean`，全部汇总为 `breakdown` 字段。score = 通过检查项数 / 总检查项数 × 100。第一版不要求所有检查项都通过，score 纳入加权计算即可。
+
+**Reliability 维度：**
+
+- 参数文档：SKILL.md 中是否声明了可接受的输入参数
+- 默认值说明：参数是否有默认值描述
+- 输入格式样例：是否提供了输入格式示例
+
+**Adaptability 维度：**
+
+- 适用范围声明：是否有 scope 或适用场景说明
+- 不适用场景声明：是否有 anti-scope 或限制说明
+- 触发示例：是否提供了 positive/negative trigger 示例
+
+**Convention 维度：**
+
+- 渐进式披露：SKILL.md 是否按核心信息 → 详细说明 → 高级用法分层
+- 目录结构规范：skill 目录是否遵循推荐结构
+- 使用案例：是否包含至少一个完整的使用案例
+- 输入输出样例：是否提供了输入输出对照样例
+- 反模式/FAQ：是否列出了常见错误或 FAQ
 
 ### 8.3 Checker 执行顺序
 
@@ -894,7 +962,7 @@ trigger -> skill-structure -> artifact-exists -> command-exec -> exec-order -> o
 
 ### 8.5 正例评分建议
 
-默认权重：
+默认权重（对应 `eval.config.yaml` 中 `positive_checks` 的 `weight` 字段）：
 
 | 维度 | 权重 |
 | --- | --- |
@@ -907,7 +975,7 @@ trigger -> skill-structure -> artifact-exists -> command-exec -> exec-order -> o
 
 ### 8.6 负例评分建议
 
-负例默认只评分：
+负例默认只评分（对应 `eval.config.yaml` 中 `negative_checks` 的 `weight` 字段）：
 
 | 维度 | 权重 |
 | --- | --- |
@@ -982,7 +1050,26 @@ interface ScoreResult {
 
 ## 10. 总分计算
 
-### 10.1 Case 分数
+### 10.1 评分策略接口
+
+```typescript
+interface ScoringStrategy {
+  readonly id: string;
+  readonly name: string;
+  calculateCaseScore(checkResults: CheckResult[], config: ScoringConfig): CaseScoreOutput;
+  calculateSuiteScore(caseScores: CaseScoreOutput[], config: ScoringConfig): number;
+}
+
+interface CaseScoreOutput {
+  score: number;           // 0-100
+  passed: boolean;
+  requiredFailed: boolean; // true if any required checker failed
+}
+```
+
+第一版只实现 `WeightedAverageStrategy`（见 10.2 节公式）。后续版本可通过配置切换策略，例如加权中位数、分层评分、或基于标签的分组评分。策略接口保证切换时不需要修改 evaluator 核心或 checker 实现。
+
+### 10.2 Case 分数（WeightedAverageStrategy）
 
 ```text
 case_score = sum(check_score * check_weight) / sum(enabled_check_weight)
@@ -1002,7 +1089,7 @@ case_passed = case_score >= case_pass_threshold
 
 默认 `case_pass_threshold = 70`。
 
-### 10.2 Suite 分数
+### 10.3 Suite 分数
 
 ```text
 suite_score = average(case_score for all required cases)
@@ -1018,7 +1105,7 @@ and no required case has execution error
 
 默认 `required_case_pass_rate = 1.0`，即所有 required case 必须通过。
 
-### 10.3 Trigger Accuracy
+### 10.4 Trigger Accuracy
 
 ```text
 true_positive  = should_trigger=true  and triggered=true
@@ -1030,6 +1117,23 @@ trigger_accuracy = (true_positive + true_negative) / total_trigger_cases
 ```
 
 `triggered = null` 不进入准确率分母，同时该 case 标记为 execution error。
+
+### 10.5 Checker 分数计算规则
+
+各 checker 返回的 score 统一为 0-100，计算规则如下：
+
+| Checker | 计算方式 | 说明 |
+| --- | --- | --- |
+| `trigger` | 二元判定 | 触发正确得 100，否则 0 |
+| `skill-structure` | 通过项比例 | 通过检查项数 / 总检查项数 × 100 |
+| `artifact-exists` | 线性插值 | 存在文件数 / 期望文件数 × 100 |
+| `command-exec` | 线性插值 | 匹配命令数 / 期望命令数 × 100 |
+| `exec-order` | 序列匹配度 | 最长公共子序列长度 / 期望序列长度 × 100 |
+| `output-format` | 通过项比例 | 通过校验项数 / 总校验项数 × 100 |
+| `side-effects` | 二元判定 | 无 forbidden 副作用得 100，否则 0 |
+| `efficiency` | 阈值判定 | 各指标均在阈值内得 100，超出按比例扣减 |
+
+`efficiency` 扣减规则：每超出一个指标阈值，按超出比例线性扣减。例如 `max_commands=20`，实际 30，扣减 `(30-20)/20 × 该指标权重比例`。
 
 ---
 
@@ -1130,6 +1234,7 @@ interface CacheKey {
   toolVersion: string;
   opencodeVersion: string;
   runnerConfigHash: string;
+  scoringStrategyHash: string;
 }
 ```
 
@@ -1145,6 +1250,7 @@ interface CacheKey {
 - `skill-eval` tool version
 - opencode SDK/server/CLI version
 - runner 配置 hash
+- 评分策略 hash
 
 以下内容默认不纳入 CacheKey：
 
@@ -1348,6 +1454,10 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test
 | Scorer | 可选模型评分器 |
 | Runner | 通过 SDK 或 CLI fallback 调用 opencode 的执行器 |
 | Adapter | 将 opencode raw event 转换为内部 trace 的模块 |
+| ScoringStrategy | 评分策略接口，第一版实现 WeightedAverageStrategy |
+| WeightedAverageStrategy | 加权平均策略，case_score = sum(check_score × check_weight) / sum(enabled_check_weight) |
+| WorkspaceConfig | workspace 配置，定义 fixture 注入、环境变量等 |
+| WorkspaceFixture | workspace 预置文件配置，支持 copy、symlink、template 三种类型 |
 
 ---
 
