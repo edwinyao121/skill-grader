@@ -4,7 +4,7 @@
 
 本仓库是团队内部的 opencode skill 评估工具 `skill-eval`，基于 OpenAI 的 agent skills 测试方法论，通过 prompt case 运行 opencode，捕获 trace 和产物，用确定性检查判断 skill 是否被正确触发和执行。
 
-当前处于设计阶段，尚未有源代码。
+当前进度和下一步任务见 `docs/plan/IMPLEMENTATION_PLAN_new.md` 中的 checkbox 状态。
 
 ## 文档结构
 
@@ -29,17 +29,16 @@
 
 ## 构建、测试与开发命令
 
-当前尚未提交 `package.json`，因此不要假设 npm 脚本已存在。文档阶段常用命令：
+`package.json` 已存在，包含以下常用命令：
 
-- `rg --files`：快速查看仓库文件
+- `npm run build`：编译 TypeScript（`tsc`）
+- `npm test`：运行全部测试（`vitest run`）
+- `npm run dev`：编译监听模式（`tsc --watch`）
+
+其他常用命令：
+
 - `git diff --check`：检查尾随空格和补丁格式问题
 - `git log --oneline -5`：查看近期提交风格
-
-实现 TypeScript CLI 后，优先在 `package.json` 中提供并使用：
-
-- `npm run build`：编译 TypeScript
-- `npm test`：运行单元测试和集成测试
-- `npm run lint`：执行格式与静态检查
 
 ## 编码风格与命名约定
 
@@ -47,7 +46,7 @@
 
 ## 测试指南
 
-测试应围绕 eval 流程的可重复性：skill 加载、配置合并、trace 解析、checker 判定、报告生成。测试目录建议与源码目录对应，例如 `tests/core/skill-loader.test.ts`、`tests/checkers/command-exec.test.ts`。fixture 放在 `tests/fixtures/skills/`，用最小 `SKILL.md` 覆盖正例、负例和错误配置。
+测试应围绕 eval 流程的可重复性：skill 加载、配置合并、trace 解析、checker 判定、报告生成。测试目录与源码目录对应，位于 `tests/unit/` 下，例如 `tests/unit/core/skill-loader.test.ts`、`tests/unit/checkers/types.test.ts`。集成测试放在 `tests/integration/`。fixture 放在 `tests/fixtures/`，用最小 `SKILL.md` 覆盖正例、负例和错误配置。
 
 ## 提交规范
 
@@ -83,21 +82,36 @@ chore: 新增 .gitignore
 
 ### 任务执行循环
 
-从 `docs/plan/IMPLEMENTATION_PLAN_new.md` 中找到下一个未完成的任务，按以下循环执行：
+从 `docs/plan/IMPLEMENTATION_PLAN_new.md` 中找到下一个未完成的任务，按以下循环执行。
+
+**任务级循环（实现 agent 自行验证）：**
 
 ```
-主 agent：读取任务 → 实现代码 → 实现测试
-    ↓ 完成后
-验证 subagent：
-    1. 运行 npm run build — 检查编译
-    2. 运行 npm test -- <该任务的测试文件> — 检查测试
-    3. 检查输出是否符合验收条件（任务中"验收"字段）
-    4. 返回 pass/fail + 原因
-    ↓
-主 agent：
-    pass → 更新 checkbox → 提交代码 → 继续下一个任务
-    fail → 修复后重新启动验证 subagent
+读取任务 → 实现代码 → 实现测试 → 运行 npm test 验证 → 通过后更新 checkbox → 提交 → 下一个任务
 ```
+
+每个任务完成后，实现 agent 自己运行 `npm test -- <该任务的测试文件>` 确认通过，然后提交。
+
+**Phase 级验收（subagent 独立验证）：**
+
+一个 Phase 的所有任务完成后，必须启动验证 subagent：
+
+1. 运行 `npm run build` — 全量编译检查
+2. 运行 `npm test` — 全量测试检查
+3. 逐条读取 Phase 中每个任务的验收条件，对照输出逐项核对
+4. 返回结构化结果：
+
+```
+Phase X 验证结果：pass / fail
+验收条件核对：
+- [x] 任务 1 条件 A：通过（证据：...）
+- [ ] 任务 2 条件 B：失败（原因：...）
+失败原因：（仅 fail 时填写）
+```
+
+**决策：**
+- pass → Phase 完成，继续下一个 Phase
+- fail → 修复后重新启动验证 subagent
 
 ### 提交流程
 
@@ -113,29 +127,34 @@ chore: 新增 .gitignore
 
 ### 验证 subagent 的职责
 
-验证 subagent 是独立的 agent，不参与实现，只做验证：
+验证 subagent 在 Phase 级验收时启动，不参与实现，只做验证：
 
-- 运行编译和测试命令
+- 运行 `npm run build` 和 `npm test` 进行全量检查
 - 检查测试输出是否全部通过
-- 检查验收条件是否满足（读取任务中的"验收"字段逐条对照）
-- 返回结构化结果：`{ passed: boolean, failures: string[] }`
+- 逐条核对 Phase 中每个任务的验收条件
+- 返回结构化的 pass/fail 结果和证据
 
 ### 失败熔断
 
-同一个 Phase 中如果出现 **3 次以上验证失败**，立即停止开发：
+同一个任务如果出现 **3 次以上验证失败**（同一任务的实现-验证循环反复 fail），触发熔断：
 
-1. 将问题记录到 `docs/problem/problems.md`，格式参照 `docs/problem/TEMPLATE.md`：
-   - Phase 编号和任务名
+1. 停止该任务的实现
+2. 在 `docs/problem/problems.md` 中记录问题，格式参照 `docs/problem/TEMPLATE.md`
+3. 输出以下内容供人决策：
+   - 任务描述和验收条件
    - 每次失败的原因
    - 已尝试的修复方式
-2. 停下等待人的指示，不再继续下一个任务
+4. 等待人的指示，不再继续
+
+**注意：** 熔断粒度是"单个任务"而非"整个 Phase"。
 
 ### 禁止事项
 
 - 不要在没有测试的情况下跳到下一个任务
-- 不要跳过验证 subagent
+- 不要跳过 Phase 级验证 subagent（所有任务完成后必须启动）
 - 不要在验证失败时继续下一个任务
 - 不要修改验收条件来适配实现（应该修改实现来满足验收条件）
+- 不要使用 `git add -A`，只添加本次任务相关的具体文件
 
 ## Agent 协作说明
 
