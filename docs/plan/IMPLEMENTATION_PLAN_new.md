@@ -635,7 +635,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
 
 **目标：** 让结果可被 CI 消费，也能让人快速定位失败原因。
 
-- [ ] 实现 JSON report
+- [x] 实现 JSON report
   - 文件：`src/report/json.ts`
   - 测试：`tests/unit/report/json.test.ts`
   - 验证：`npm test -- tests/unit/report/json.test.ts`
@@ -643,7 +643,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
     - 序列化 `EvalResult`，字段使用 snake_case
     - 输出到 `reports/{skill-name}.json`
 
-- [ ] 实现 Markdown report
+- [x] 实现 Markdown report
   - 文件：`src/report/markdown.ts`
   - 测试：`tests/unit/report/markdown.test.ts`
   - 验证：`npm test -- tests/unit/report/markdown.test.ts`
@@ -651,7 +651,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
     - 包含总览、trigger matrix、case 表、失败详情、evidence、artifact 路径
     - 输出到 `reports/{skill-name}.md`
 
-- [ ] 实现 history store
+- [x] 实现 history store
   - 文件：`src/history/store.ts`
   - 测试：`tests/unit/history/store.test.ts`
   - 验证：`npm test -- tests/unit/history/store.test.ts`
@@ -660,7 +660,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
     - 能读取历史记录
     - 能列出历史记录
 
-- [ ] 实现 history diff
+- [x] 实现 history diff
   - 文件：`src/history/diff.ts`
   - 测试：`tests/unit/history/diff.test.ts`
   - 验证：`npm test -- tests/unit/history/diff.test.ts`
@@ -668,7 +668,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
     - 能比较两次运行的结果差异
     - 输出分数变化、case 通过状态变化
 
-- [ ] 实现 cache
+- [x] 实现 cache
   - 文件：`src/history/cache.ts`
   - 测试：`tests/unit/history/cache.test.ts`
   - 验证：`npm test -- tests/unit/history/cache.test.ts`
@@ -678,7 +678,7 @@ npm test -- tests/integration/evaluator-fixtures.test.ts
     - 执行错误不写入成功缓存
     - cache 命中小于 1 秒
 
-- [ ] 创建缓存集成测试
+- [x] 创建缓存集成测试
   - 文件：`tests/integration/cache.test.ts`
   - 验证：`npm test -- tests/integration/cache.test.ts`
   - 验收：
