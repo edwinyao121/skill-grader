@@ -473,7 +473,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
 
 **目标：** 实现确定性判定能力。
 
-- [ ] 实现 checker registry
+- [x] 实现 checker registry
   - 文件：`src/checkers/index.ts`
   - 测试：`tests/unit/checkers/index.test.ts`
   - 验证：`npm test -- tests/unit/checkers/index.test.ts`
@@ -482,7 +482,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 能按 id 获取 checker
     - 能按 `checker_execution.order` 排序执行
 
-- [ ] 实现 `trigger` checker
+- [x] 实现 `trigger` checker
   - 文件：`src/checkers/trigger.ts`
   - 测试：`tests/unit/checkers/trigger.test.ts`
   - 验证：`npm test -- tests/unit/checkers/trigger.test.ts`
@@ -492,7 +492,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 其他情况 → failed
     - `triggered=null` → execution error
 
-- [ ] 实现 `skill-structure` checker
+- [x] 实现 `skill-structure` checker
   - 文件：`src/checkers/skill-structure.ts`
   - 测试：`tests/unit/checkers/skill-structure.test.ts`
   - 验证：`npm test -- tests/unit/checkers/skill-structure.test.ts`
@@ -503,7 +503,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 返回 `breakdown` 字段，包含每个检查项的状态
     - score = 通过检查项数 / 总检查项数 × 100
 
-- [ ] 实现 `artifact-exists` checker
+- [x] 实现 `artifact-exists` checker
   - 文件：`src/checkers/artifact-exists.ts`
   - 测试：`tests/unit/checkers/artifact-exists.test.ts`
   - 验证：`npm test -- tests/unit/checkers/artifact-exists.test.ts`
@@ -512,7 +512,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 返回 `breakdown` 字段，包含每个文件的状态
     - score = 存在文件数 / 期望文件数 × 100
 
-- [ ] 实现 `command-exec` checker
+- [x] 实现 `command-exec` checker
   - 文件：`src/checkers/command-exec.ts`
   - 测试：`tests/unit/checkers/command-exec.test.ts`
   - 验证：`npm test -- tests/unit/checkers/command-exec.test.ts`
@@ -521,7 +521,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 支持 substring 匹配
     - score = 匹配命令数 / 期望命令数 × 100
 
-- [ ] 实现 `exec-order` checker
+- [x] 实现 `exec-order` checker
   - 文件：`src/checkers/exec-order.ts`
   - 测试：`tests/unit/checkers/exec-order.test.ts`
   - 验证：`npm test -- tests/unit/checkers/exec-order.test.ts`
@@ -530,7 +530,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 支持 strict 和非 strict 模式
     - score = 最长公共子序列长度 / 期望序列长度 × 100
 
-- [ ] 实现 `output-format` checker
+- [x] 实现 `output-format` checker
   - 文件：`src/checkers/output-format.ts`
   - 测试：`tests/unit/checkers/output-format.test.ts`
   - 验证：`npm test -- tests/unit/checkers/output-format.test.ts`
@@ -539,7 +539,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 支持 regex 校验
     - score = 通过校验项数 / 总校验项数 × 100
 
-- [ ] 实现 `side-effects` checker
+- [x] 实现 `side-effects` checker
   - 文件：`src/checkers/side-effects.ts`
   - 测试：`tests/unit/checkers/side-effects.test.ts`
   - 验证：`npm test -- tests/unit/checkers/side-effects.test.ts`
@@ -549,7 +549,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 检查删除行为
     - 无 forbidden 副作用 → 100，否则 → 0
 
-- [ ] 实现 `efficiency` checker
+- [x] 实现 `efficiency` checker
   - 文件：`src/checkers/efficiency.ts`
   - 测试：`tests/unit/checkers/efficiency.test.ts`
   - 验证：`npm test -- tests/unit/checkers/efficiency.test.ts`
@@ -559,7 +559,7 @@ SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test
     - 超出按比例扣减
     - 返回 `breakdown` 字段，包含各指标状态
 
-- [ ] 实现正例/负例 checker 选择逻辑
+- [x] 实现正例/负例 checker 选择逻辑
   - 文件：`src/checkers/index.ts`
   - 测试：`tests/unit/checkers/index.test.ts`
   - 验证：`npm test -- tests/unit/checkers/index.test.ts`
@@ -579,7 +579,7 @@ npm test -- tests/unit/checkers
 
 **目标：** 串联 loader、workspace、runner、adapter、checker 和 scoring。
 
-- [ ] 实现 evaluator 主流程
+- [x] 实现 evaluator 主流程
   - 文件：`src/core/evaluator.ts`
   - 测试：`tests/unit/core/evaluator.test.ts`
   - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
@@ -587,7 +587,7 @@ npm test -- tests/unit/checkers
     - 能串联 loader → workspace → runner → adapter → manifest → checkers → result
     - 能处理单个 case
 
-- [ ] 实现 case 并发
+- [x] 实现 case 并发
   - 文件：`src/core/evaluator.ts`
   - 测试：`tests/unit/core/evaluator.test.ts`
   - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
@@ -595,7 +595,7 @@ npm test -- tests/unit/checkers
     - 默认并发为 2
     - 每个 case 独立 workspace
 
-- [ ] 实现 fail strategy
+- [x] 实现 fail strategy
   - 文件：`src/core/evaluator.ts`
   - 测试：`tests/unit/core/evaluator.test.ts`
   - 验证：`npm test -- tests/unit/core/evaluator.test.ts`
@@ -604,7 +604,7 @@ npm test -- tests/unit/checkers
     - `abort`：当前 case 完整收尾后停止后续 case
     - `retry`：重试整个 case，重试次数由 `retry_count` 控制
 
-- [ ] 实现评分逻辑
+- [x] 实现评分逻辑
   - 文件：`src/core/scoring.ts`
   - 测试：`tests/unit/core/scoring.test.ts`
   - 验证：`npm test -- tests/unit/core/scoring.test.ts`
@@ -614,7 +614,7 @@ npm test -- tests/unit/checkers
     - `suite_score = average(required case_scores)`
     - trigger matrix 正确计算 TP/TN/FP/FN
 
-- [ ] 创建 fixture 集成测试
+- [x] 创建 fixture 集成测试
   - 文件：`tests/integration/evaluator-fixtures.test.ts`
   - 验证：`npm test -- tests/integration/evaluator-fixtures.test.ts`
   - 验收：
