@@ -9,11 +9,13 @@ export interface OpencodeRawEvent {
   type: string;
   timestamp?: number;
   sessionID?: string;
+  action?: string;
   part?: {
     type: string;
     id?: string;
     messageID?: string;
     sessionID?: string;
+    action?: string;
     [key: string]: unknown;
   };
   [key: string]: unknown;

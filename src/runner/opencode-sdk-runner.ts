@@ -3,7 +3,8 @@
  * 使用 @opencode-ai/sdk 控制 opencode server 和 session
  */
 
-import { writeFileSync } from 'fs';
+import { writeFile } from 'fs/promises';
+import { existsSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
 import type { ExecutionResult, TokenUsage } from '../core/types.js';
 import type { TraceEvent, OpencodeRawEvent } from './types.js';
@@ -46,6 +47,58 @@ export interface SdkRunResult {
 }
 
 /**
+ * 确保目录存在
+ */
+function ensureDir(dir: string): void {
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+  }
+}
+
+/**
+ * 保存 artifacts（raw events + trace）
+ */
+async function saveArtifacts(
+  artifactDir: string,
+  rawEvents: unknown[],
+  trace: TraceEvent[]
+): Promise<{ rawEventsPath: string; tracePath: string }> {
+  ensureDir(artifactDir);
+
+  const rawEventsPath = resolve(artifactDir, 'raw-events.jsonl');
+  const rawEventsContent = rawEvents.map(e => JSON.stringify(e)).join('\n') + '\n';
+  await writeFile(rawEventsPath, rawEventsContent, 'utf-8');
+
+  const tracePath = resolve(artifactDir, 'trace.json');
+  await writeFile(tracePath, JSON.stringify(trace, null, 2), 'utf-8');
+
+  return { rawEventsPath, tracePath };
+}
+
+/**
+ * 从 raw events 中提取 token usage
+ */
+function extractTokenUsage(rawEvents: unknown[]): TokenUsage {
+  const tokenUsage: TokenUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+  };
+
+  for (const event of rawEvents) {
+    const e = event as any;
+    if (e.type === 'usage' || (e.payload?.type === 'usage')) {
+      const usage = e.payload?.properties || e;
+      tokenUsage.inputTokens += usage.inputTokens || usage.input_tokens || 0;
+      tokenUsage.outputTokens += usage.outputTokens || usage.output_tokens || 0;
+      tokenUsage.totalTokens += usage.totalTokens || usage.total_tokens || 0;
+    }
+  }
+
+  return tokenUsage;
+}
+
+/**
  * 使用 SDK 运行 opencode case
  */
 export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResult> {
@@ -53,6 +106,12 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
   const rawEvents: unknown[] = [];
   let serverUrl: string | undefined;
   let serverClose: (() => void) | undefined;
+  let sessionId: string | undefined;
+  let client: any;
+
+  // 资源清理状态
+  let abortHandler: (() => void) | undefined;
+  let iteratorClosed = false;
 
   try {
     // 动态导入 SDK
@@ -60,24 +119,19 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
 
     // 创建 server
     const serverMode = options.server?.mode || 'auto';
-    let client: any;
 
     if (serverMode === 'auto') {
-      // 启动本地 server
       const serverOptions: any = {
         hostname: options.server?.hostname || '127.0.0.1',
-        port: options.server?.port || 0, // 随机端口
+        port: options.server?.port || 0,
         timeout: options.server?.startTimeoutMs || 30000,
       };
 
       const server = await sdk.createOpencodeServer(serverOptions);
       serverUrl = server.url;
       serverClose = server.close;
-
-      // 创建 client 连接到本地 server
       client = sdk.createOpencodeClient({ baseUrl: serverUrl });
     } else {
-      // 连接外部 server
       const baseUrl = options.server?.baseUrl;
       if (!baseUrl) {
         throw new SdkRunnerError(
@@ -103,7 +157,7 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
       );
     }
 
-    const sessionId = session.data.id;
+    sessionId = session.data.id;
 
     // 订阅事件流
     const eventSource = await client.event.subscribe();
@@ -111,7 +165,6 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
 
     // 收集事件
     if (eventStream && typeof eventStream[Symbol.asyncIterator] === 'function') {
-      // 使用 async iterator
       const iterator = eventStream[Symbol.asyncIterator]();
 
       // 发送 prompt
@@ -129,8 +182,8 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
         },
       });
 
-      // 等待完成或超时
-      const timeout = options.timeout || 300000; // 默认 5 分钟
+      // 超时控制
+      const timeout = options.timeout || 300000;
       let timeoutId: NodeJS.Timeout | undefined;
       const timeoutPromise = new Promise<never>((_, reject) => {
         timeoutId = setTimeout(() => {
@@ -138,11 +191,12 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
         }, timeout);
       });
 
-      // 取消信号
+      // 取消信号 — 注册后在 finally 中移除
       if (options.abortSignal) {
-        options.abortSignal.addEventListener('abort', () => {
-          client.session.abort({ path: { id: sessionId } });
-        });
+        abortHandler = () => {
+          client.session.abort({ path: { id: sessionId } }).catch(() => {});
+        };
+        options.abortSignal.addEventListener('abort', abortHandler);
       }
 
       // 收集事件直到完成
@@ -152,7 +206,9 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
             rawEvents.push(event);
           }
         } catch {
-          // 事件流结束
+          // 事件流结束或被中断
+        } finally {
+          iteratorClosed = true;
         }
       };
 
@@ -166,9 +222,16 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
         if (timeoutId) {
           clearTimeout(timeoutId);
         }
+        // 超时或中断后显式关闭 iterator
+        if (!iteratorClosed && iterator.return) {
+          try {
+            await iterator.return(undefined);
+          } catch {
+            // 忽略关闭错误
+          }
+        }
       }
     } else {
-      // 简单发送 prompt
       await client.session.prompt({
         path: { id: sessionId },
         body: {
@@ -184,37 +247,10 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
       });
     }
 
-    // 保存 raw events
-    const rawEventsPath = resolve(options.artifactDir, 'raw-events.jsonl');
-    const rawEventsContent = rawEvents.map(e => JSON.stringify(e)).join('\n') + '\n';
-    writeFileSync(rawEventsPath, rawEventsContent, 'utf-8');
-
-    // 转换为 trace events
+    // 保存 artifacts
     const trace = adaptRawEvents(rawEvents as OpencodeRawEvent[]);
-
-    // 保存 trace
-    const tracePath = resolve(options.artifactDir, 'trace.json');
-    writeFileSync(tracePath, JSON.stringify(trace, null, 2), 'utf-8');
-
-    // 计算 token usage
-    const tokenUsage: TokenUsage = {
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-    };
-
-    // 从 events 中提取 token usage
-    for (const event of rawEvents) {
-      const e = event as any;
-      if (e.type === 'usage' || (e.payload?.type === 'usage')) {
-        const usage = e.payload?.properties || e;
-        tokenUsage.inputTokens += usage.inputTokens || usage.input_tokens || 0;
-        tokenUsage.outputTokens += usage.outputTokens || usage.output_tokens || 0;
-        tokenUsage.totalTokens += usage.totalTokens || usage.total_tokens || 0;
-      }
-    }
-
-    const durationMs = Date.now() - startTime;
+    const { rawEventsPath, tracePath } = await saveArtifacts(options.artifactDir, rawEvents, trace);
+    const tokenUsage = extractTokenUsage(rawEvents);
 
     return {
       execution: {
@@ -224,7 +260,7 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
         rawEventFile: rawEventsPath,
         traceFile: tracePath,
         workspaceDir: options.workspaceDir,
-        durationMs,
+        durationMs: Date.now() - startTime,
         timedOut: false,
         tokenUsage,
       },
@@ -232,16 +268,22 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
       rawEvents,
     };
   } catch (error) {
-    // 保存已收集的 raw events
-    const rawEventsPath = resolve(options.artifactDir, 'raw-events.jsonl');
-    const rawEventsContent = rawEvents.map(e => JSON.stringify(e)).join('\n') + '\n';
-    writeFileSync(rawEventsPath, rawEventsContent, 'utf-8');
+    // 超时或错误时中止 session
+    if (sessionId && client) {
+      try {
+        await client.session.abort({ path: { id: sessionId } });
+      } catch {
+        // 忽略中止错误
+      }
+    }
 
+    // 保存已收集的 artifacts
     const trace = adaptRawEvents(rawEvents as OpencodeRawEvent[]);
-    const tracePath = resolve(options.artifactDir, 'trace.json');
-    writeFileSync(tracePath, JSON.stringify(trace, null, 2), 'utf-8');
+    const { rawEventsPath, tracePath } = await saveArtifacts(options.artifactDir, rawEvents, trace).catch(() => ({
+      rawEventsPath: resolve(options.artifactDir, 'raw-events.jsonl'),
+      tracePath: resolve(options.artifactDir, 'trace.json'),
+    }));
 
-    // 超时处理 - 返回带 timedOut 标记的结果
     if (error instanceof SdkRunnerError && error.code === 'TIMEOUT') {
       return {
         execution: {
@@ -262,6 +304,11 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
 
     throw error;
   } finally {
+    // 移除 abortSignal 监听器
+    if (abortHandler && options.abortSignal) {
+      options.abortSignal.removeEventListener('abort', abortHandler);
+    }
+
     // 关闭 server
     if (serverClose) {
       try {

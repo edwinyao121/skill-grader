@@ -14,7 +14,7 @@ import {
   readdirSync,
   statSync,
 } from 'fs';
-import { resolve, relative, join, dirname } from 'path';
+import { resolve, relative, join, dirname, basename } from 'path';
 import { generateManifest, saveManifest } from './manifest.js';
 import type { WorkspaceConfig, WorkspaceFixture, ArtifactManifest } from '../core/types.js';
 
@@ -31,6 +31,19 @@ export class WorkspaceError extends Error {
 }
 
 /**
+ * 校验 id 不包含路径遍历字符
+ */
+function validateId(id: string, fieldName: string): void {
+  if (id.includes('..') || id.includes('/') || id.includes('\\')) {
+    throw new WorkspaceError(
+      `${fieldName} 包含非法路径字符: ${id}`,
+      undefined,
+      'path traversal detected'
+    );
+  }
+}
+
+/**
  * 创建 case workspace 目录
  */
 export function createWorkspace(
@@ -38,6 +51,8 @@ export function createWorkspace(
   caseId: string,
   workspaceRoot: string = 'artifacts/workspaces'
 ): string {
+  validateId(runId, 'runId');
+  validateId(caseId, 'caseId');
   const workspaceDir = resolve(workspaceRoot, runId, caseId);
   mkdirSync(workspaceDir, { recursive: true });
   return workspaceDir;
@@ -51,6 +66,8 @@ export function createArtifactDir(
   caseId: string,
   artifactRoot: string = 'artifacts/runs'
 ): string {
+  validateId(runId, 'runId');
+  validateId(caseId, 'caseId');
   const artifactDir = resolve(artifactRoot, runId, 'cases', caseId);
   mkdirSync(artifactDir, { recursive: true });
   return artifactDir;
@@ -97,7 +114,8 @@ export function injectFixtures(
         if (existsSync(targetPath)) {
           rmSync(targetPath);
         }
-        symlinkSync(resolve(fixture.source), targetPath);
+        // 使用相对路径提高可移植性
+        symlinkSync(relative(dirname(targetPath), resolve(fixture.source)), targetPath);
         break;
 
       case 'template': {

@@ -43,9 +43,22 @@ describe('workspace-manager', () => {
       expect(dir).toContain('case-a');
     });
 
-    it('should create nested directories', () => {
-      const dir = createWorkspace('run-001/sub', 'case-b', resolve(TEST_ROOT, 'workspaces'));
-      expect(existsSync(dir)).toBe(true);
+    it('should reject runId with path traversal', () => {
+      expect(() =>
+        createWorkspace('../../etc', 'case-a', resolve(TEST_ROOT, 'workspaces'))
+      ).toThrow(WorkspaceError);
+    });
+
+    it('should reject caseId with path traversal', () => {
+      expect(() =>
+        createWorkspace('run-001', '../../../etc/passwd', resolve(TEST_ROOT, 'workspaces'))
+      ).toThrow(WorkspaceError);
+    });
+
+    it('should reject ids containing slashes', () => {
+      expect(() =>
+        createWorkspace('run/001', 'case-a', resolve(TEST_ROOT, 'workspaces'))
+      ).toThrow(WorkspaceError);
     });
   });
 

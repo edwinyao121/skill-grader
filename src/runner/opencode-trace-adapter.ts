@@ -3,7 +3,7 @@
  * 将 SDK SSE 或 CLI NDJSON raw events 归一化为内部 TraceEvent[]
  */
 
-import type { TraceEvent, OpencodeRawEvent } from './types.js';
+import type { TraceEvent, OpencodeRawEvent, TraceSkillEvent } from './types.js';
 
 /**
  * 从 raw events 文件内容解析原始事件
@@ -35,6 +35,33 @@ export function parseRawEvents(
   }
 
   return events;
+}
+
+/**
+ * 推断 skill 事件的 action 类型
+ *
+ * SDK 的 tool-call 事件只表示"调用了 skill 工具"，无法区分首次加载与重复触发。
+ * 通过检查事件元数据来推断：
+ * - 有 skillPath 或明确标记 loaded/read → 对应 action
+ * - 否则 → triggered（默认）
+ * - 无法判断 → triggered（保守）
+ */
+function inferSkillAction(raw: OpencodeRawEvent): TraceSkillEvent['action'] {
+  // CLI 显式标记
+  if (raw.action === 'loaded' || raw.action === 'read') {
+    return raw.action;
+  }
+  // SDK: 如果有 skillPath 且是读取操作
+  if (raw.part && (raw.part as Record<string, unknown>).action) {
+    const partAction = (raw.part as Record<string, unknown>).action;
+    if (partAction === 'loaded' || partAction === 'read') {
+      return partAction;
+    }
+  }
+  // 从事件类型名推断：skill.loaded / skill.read
+  if (raw.type === 'skill.loaded') return 'loaded';
+  if (raw.type === 'skill.read') return 'read';
+  return 'triggered';
 }
 
 /**
@@ -93,10 +120,12 @@ function convertSingleEvent(
         const toolArgs = (part as Record<string, unknown>).args as Record<string, unknown>;
 
         if (toolName === 'skill' && toolArgs) {
+          const action = inferSkillAction(raw);
           events.push({
             type: 'skill',
-            action: 'triggered',
+            action,
             skillName: (toolArgs.name as string) || (toolArgs.skill as string) || 'unknown',
+            skillPath: (toolArgs.path as string) || (toolArgs.skill_path as string) || undefined,
             timestamp,
           });
         }
@@ -177,12 +206,14 @@ function convertSingleEvent(
     const eventType = raw.type as string;
 
     // skill 相关事件
-    if (eventType === 'skill' || eventType === 'skill.triggered') {
+    if (eventType === 'skill' || eventType === 'skill.triggered' || eventType === 'skill.loaded' || eventType === 'skill.read') {
       const skillName = (raw.skill as string) || (raw.name as string) || 'unknown';
+      const action = inferSkillAction(raw);
       events.push({
         type: 'skill',
-        action: 'triggered',
+        action,
         skillName,
+        skillPath: (raw.path as string) || (raw.skill_path as string) || undefined,
         timestamp,
       });
     }

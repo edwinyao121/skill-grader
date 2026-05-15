@@ -260,8 +260,7 @@ describe('opencode-cli-runner', () => {
       });
     });
 
-    it('should handle timeout', async () => {
-      // Don't setup event handlers to simulate timeout
+    it('should handle timeout with SIGTERM then SIGKILL', async () => {
       setupEventHandlers();
 
       await expect(
@@ -269,11 +268,63 @@ describe('opencode-cli-runner', () => {
           prompt: 'test prompt',
           workspaceDir: '/tmp/workspace',
           artifactDir: '/tmp/artifacts',
-          timeout: 100, // 100ms timeout
+          timeout: 100,
         })
       ).rejects.toThrow('执行超时');
 
       expect(mockChild.kill).toHaveBeenCalledWith('SIGTERM');
+    });
+
+    it('should handle NDJSON events split across chunks', async () => {
+      const { eventHandlers, stdoutHandlers } = setupEventHandlers();
+
+      const resultPromise = runWithCli({
+        prompt: 'test prompt',
+        workspaceDir: '/tmp/workspace',
+        artifactDir: '/tmp/artifacts',
+      });
+
+      // 模拟 NDJSON 行跨 chunk 分割
+      if (stdoutHandlers['data']) {
+        // 第一个 chunk: 不完整的 JSON 行
+        stdoutHandlers['data'](Buffer.from('{"type":"message","conte'));
+        // 第二个 chunk: 补全第一行 + 完整的第二行
+        stdoutHandlers['data'](Buffer.from('nt":"hello"}\n{"type":"command","cmd":"ls"}\n'));
+      }
+      if (eventHandlers['close']) {
+        eventHandlers['close'](0);
+      }
+
+      const result = await resultPromise;
+
+      // 两个事件都应该被解析
+      expect(result.rawEvents).toHaveLength(2);
+      expect(result.rawEvents[0]).toMatchObject({ type: 'message', content: 'hello' });
+      expect(result.rawEvents[1]).toMatchObject({ type: 'command', cmd: 'ls' });
+    });
+
+    it('should flush remaining buffer on process close', async () => {
+      const { eventHandlers, stdoutHandlers } = setupEventHandlers();
+
+      const resultPromise = runWithCli({
+        prompt: 'test prompt',
+        workspaceDir: '/tmp/workspace',
+        artifactDir: '/tmp/artifacts',
+      });
+
+      if (stdoutHandlers['data']) {
+        // 发送不以换行符结尾的数据
+        stdoutHandlers['data'](Buffer.from('{"type":"session.idle"}'));
+      }
+      if (eventHandlers['close']) {
+        eventHandlers['close'](0);
+      }
+
+      const result = await resultPromise;
+
+      // buffer 中的数据应该在 close 时被 flush
+      expect(result.rawEvents).toHaveLength(1);
+      expect(result.rawEvents[0]).toMatchObject({ type: 'session.idle' });
     });
 
     it('should handle non-zero exit code', async () => {

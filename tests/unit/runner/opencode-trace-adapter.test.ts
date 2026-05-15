@@ -167,6 +167,72 @@ describe('opencode-trace-adapter', () => {
       expect(cmdEvents).toHaveLength(1);
     });
 
+    it('should infer skill action as loaded when part has action=loaded', () => {
+      const raw: OpencodeRawEvent[] = [
+        {
+          source: 'sdk-sse',
+          type: 'part.updated',
+          part: {
+            type: 'tool-call',
+            tool: 'skill',
+            action: 'loaded',
+            args: { name: 'my-skill', path: '/skills/my-skill' },
+          },
+        },
+      ];
+
+      const trace = adaptRawEvents(raw);
+      const skillEvents = trace.filter(e => e.type === 'skill');
+      expect(skillEvents).toHaveLength(1);
+      expect(skillEvents[0]).toMatchObject({
+        type: 'skill',
+        action: 'loaded',
+        skillName: 'my-skill',
+        skillPath: '/skills/my-skill',
+      });
+    });
+
+    it('should infer skill action as read when part has action=read', () => {
+      const raw: OpencodeRawEvent[] = [
+        {
+          source: 'sdk-sse',
+          type: 'part.updated',
+          part: {
+            type: 'tool-call',
+            tool: 'skill',
+            action: 'read',
+            args: { name: 'my-skill' },
+          },
+        },
+      ];
+
+      const trace = adaptRawEvents(raw);
+      const skillEvents = trace.filter(e => e.type === 'skill');
+      expect(skillEvents[0]).toMatchObject({
+        action: 'read',
+      });
+    });
+
+    it('should default skill action to triggered when no action metadata', () => {
+      const raw: OpencodeRawEvent[] = [
+        {
+          source: 'sdk-sse',
+          type: 'part.updated',
+          part: {
+            type: 'tool-call',
+            tool: 'skill',
+            args: { name: 'my-skill' },
+          },
+        },
+      ];
+
+      const trace = adaptRawEvents(raw);
+      const skillEvents = trace.filter(e => e.type === 'skill');
+      expect(skillEvents[0]).toMatchObject({
+        action: 'triggered',
+      });
+    });
+
     it('should skip unknown event types', () => {
       const raw: OpencodeRawEvent[] = [
         { source: 'sdk-sse', type: 'unknown.event.type' },
@@ -265,6 +331,33 @@ describe('opencode-trace-adapter', () => {
       expect(trace[0]).toMatchObject({
         type: 'error',
         source: 'adapter',
+      });
+    });
+
+    it('should infer skill action from CLI action field', () => {
+      const raw: OpencodeRawEvent[] = [
+        { source: 'cli-ndjson', type: 'skill', name: 'test-skill', action: 'loaded' },
+      ];
+
+      const trace = adaptRawEvents(raw);
+      expect(trace).toHaveLength(1);
+      expect(trace[0]).toMatchObject({
+        type: 'skill',
+        action: 'loaded',
+        skillName: 'test-skill',
+      });
+    });
+
+    it('should handle skill.loaded event type', () => {
+      const raw: OpencodeRawEvent[] = [
+        { source: 'cli-ndjson', type: 'skill.loaded', skill: 'test-skill' },
+      ];
+
+      const trace = adaptRawEvents(raw);
+      expect(trace).toHaveLength(1);
+      expect(trace[0]).toMatchObject({
+        type: 'skill',
+        action: 'loaded',
       });
     });
   });

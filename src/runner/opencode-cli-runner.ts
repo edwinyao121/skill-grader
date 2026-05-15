@@ -86,15 +86,23 @@ export async function runWithCli(options: CliRunnerOptions): Promise<CliRunResul
     let stderr = '';
     const rawEvents: unknown[] = [];
 
+    // NDJSON 行缓冲：处理跨 chunk 的行
+    let stdoutBuffer = '';
+
     child.stdout.on('data', (data: Buffer) => {
       const chunk = data.toString();
       stdout += chunk;
+      stdoutBuffer += chunk;
 
-      // 解析 NDJSON
-      const lines = chunk.split('\n').filter(line => line.trim());
+      // 按换行符分割，保留最后一个不完整的行在 buffer 中
+      const lines = stdoutBuffer.split('\n');
+      stdoutBuffer = lines.pop() ?? ''; // 最后一个元素可能是不完整的行
+
       for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
         try {
-          const event = JSON.parse(line);
+          const event = JSON.parse(trimmed);
           rawEvents.push(event);
         } catch {
           // 忽略解析错误
@@ -102,16 +110,41 @@ export async function runWithCli(options: CliRunnerOptions): Promise<CliRunResul
       }
     });
 
+    // flush 处理：进程结束时处理 buffer 中剩余的内容
+    const flushBuffer = () => {
+      const trimmed = stdoutBuffer.trim();
+      if (trimmed) {
+        try {
+          const event = JSON.parse(trimmed);
+          rawEvents.push(event);
+        } catch {
+          // 忽略
+        }
+      }
+      stdoutBuffer = '';
+    };
+
     child.stderr.on('data', (data: Buffer) => {
       stderr += data.toString();
     });
 
-    // 超时处理
+    // 超时处理：先 SIGTERM，2 秒后 SIGKILL 兜底
     const timeout = options.timeout || 300000; // 默认 5 分钟
     let timeoutId: NodeJS.Timeout | undefined;
+    let sigkillTimeoutId: NodeJS.Timeout | undefined;
+    let timedOut = false;
 
     timeoutId = setTimeout(() => {
+      timedOut = true;
       child.kill('SIGTERM');
+      // SIGTERM 后 2 秒仍未退出则 SIGKILL
+      sigkillTimeoutId = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // 进程可能已退出
+        }
+      }, 2000);
       reject(new CliRunnerError('执行超时', 'TIMEOUT'));
     }, timeout);
 
@@ -126,6 +159,12 @@ export async function runWithCli(options: CliRunnerOptions): Promise<CliRunResul
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
+      if (sigkillTimeoutId) {
+        clearTimeout(sigkillTimeoutId);
+      }
+
+      // flush buffer 中剩余的不完整行
+      flushBuffer();
 
       // 保存 raw events
       const rawEventsPath = resolvePath(options.artifactDir, 'raw-events.jsonl');
