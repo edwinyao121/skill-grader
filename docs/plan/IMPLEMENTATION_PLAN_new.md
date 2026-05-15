@@ -355,7 +355,7 @@ npm run build
 
 **目标：** 建立 case 隔离和 trace 标准化能力。
 
-- [ ] 实现 `workspace-manager`
+- [x] 实现 `workspace-manager`
   - 文件：`src/workspace/workspace-manager.ts`
   - 测试：`tests/unit/workspace/workspace-manager.test.ts`
   - 验证：`npm test -- tests/unit/workspace/workspace-manager.test.ts`
@@ -365,7 +365,7 @@ npm run build
     - 能记录 before/after manifest
     - 能清理 workspace（根据 `keep_workspaces` 配置）
 
-- [ ] 实现 manifest 生成
+- [x] 实现 manifest 生成
   - 文件：`src/workspace/manifest.ts`
   - 测试：`tests/unit/workspace/manifest.test.ts`
   - 验证：`npm test -- tests/unit/workspace/manifest.test.ts`
@@ -374,7 +374,7 @@ npm run build
     - 能生成 `manifest.after.json`
     - manifest 包含文件路径、大小、SHA256、kind
 
-- [ ] 实现 artifact 输出结构
+- [x] 实现 artifact 输出结构
   - 文件：`src/workspace/workspace-manager.ts`
   - 测试：`tests/unit/workspace/workspace-manager.test.ts`
   - 验证：`npm test -- tests/unit/workspace/workspace-manager.test.ts`
@@ -382,7 +382,7 @@ npm run build
     - 能创建 `artifacts/runs/{run_id}/cases/{case_id}/`
     - 目录结构包含 `raw-events.jsonl`、`trace.json`、`runner.log`、`manifest.before.json`、`manifest.after.json`、`result.json`
 
-- [ ] 实现 `opencode-trace-adapter`
+- [x] 实现 `opencode-trace-adapter`
   - 文件：`src/runner/opencode-trace-adapter.ts`
   - 测试：`tests/unit/runner/opencode-trace-adapter.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-trace-adapter.test.ts`
@@ -395,7 +395,7 @@ npm run build
     - 无法判断触发状态时 `triggered = null`
     - 原始 raw events 保存到 `raw-events.jsonl`
 
-- [ ] 创建 fixture 测试数据
+- [x] 创建 fixture 测试数据
   - 文件：`tests/fixtures/opencode-events/tp-explicit-create/raw-events.jsonl` 等
   - 测试：`tests/unit/runner/opencode-trace-adapter.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-trace-adapter.test.ts`
@@ -414,7 +414,7 @@ npm test -- tests/unit/workspace tests/unit/runner
 
 **目标：** 通过 SDK-first runner 执行真实 opencode case，并完整保存执行证据；CLI runner 作为 fallback。
 
-- [ ] 实现 `opencode-runner` 外观
+- [x] 实现 `opencode-runner` 外观
   - 文件：`src/runner/opencode-runner.ts`
   - 测试：`tests/unit/runner/opencode-runner.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-runner.test.ts`
@@ -422,7 +422,7 @@ npm test -- tests/unit/workspace tests/unit/runner
     - 根据 `opencode.runner` 配置选择 SDK 或 CLI
     - 返回 `ExecutionResult`
 
-- [ ] 实现 `opencode-sdk-runner`
+- [x] 实现 `opencode-sdk-runner`
   - 文件：`src/runner/opencode-sdk-runner.ts`
   - 测试：`tests/unit/runner/opencode-sdk-runner.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-sdk-runner.test.ts`
@@ -434,7 +434,7 @@ npm test -- tests/unit/workspace tests/unit/runner
     - timeout 后取消 session
     - SDK 包缺失时返回结构化错误
 
-- [ ] 实现 install check
+- [x] 实现 install check
   - 文件：`src/runner/opencode-runner.ts`
   - 测试：`tests/unit/runner/opencode-runner.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-runner.test.ts`
@@ -443,7 +443,7 @@ npm test -- tests/unit/workspace tests/unit/runner
     - CLI 路径执行 `opencode --version`
     - 版本不满足时返回结构化错误
 
-- [ ] 实现 `opencode-cli-runner`
+- [x] 实现 `opencode-cli-runner`
   - 文件：`src/runner/opencode-cli-runner.ts`
   - 测试：`tests/unit/runner/opencode-cli-runner.test.ts`
   - 验证：`npm test -- tests/unit/runner/opencode-cli-runner.test.ts`
@@ -454,7 +454,7 @@ npm test -- tests/unit/workspace tests/unit/runner
     - 捕获 stdout、stderr、exit code、raw events
     - timeout 后终止子进程
 
-- [ ] 创建 e2e 测试
+- [x] 创建 e2e 测试
   - 文件：`tests/integration/opencode-runner.test.ts`
   - 验证：`SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts`
   - 验收：
