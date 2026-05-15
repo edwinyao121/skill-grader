@@ -10,7 +10,8 @@
 |----------|------|------|
 | `npm run build` | ✅ | TypeScript 编译无错误 |
 | `npm test -- tests/unit/runner` | ✅ | 包含在 85 passed 中 |
-| `SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts` | ⏭️ | 需要真实 opencode 环境，未执行 |
+| `npm test -- tests/integration/opencode-runner.test.ts` | ⏭️ | 本次验收未单独记录；测试文件已采用环境变量 gate，待依赖环境复核 |
+| `SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts` | ⏭️ | 需要真实 opencode 环境，未执行；不计入默认 Phase 3 阻塞项 |
 
 ## 2. 验收项逐项检查
 
@@ -32,7 +33,8 @@
 | 14 | 默认不启用 `--dangerously-skip-permissions` | `opencode-cli-runner.ts` | ✅ | |
 | 15 | 捕获 stdout、stderr、exit code、raw events | `opencode-cli-runner.ts` | ✅ | |
 | 16 | timeout 后终止子进程 | `opencode-cli-runner.ts` | ✅ | SIGTERM + 2 秒后 SIGKILL 兜底 |
-| 17 | e2e 测试默认不运行 | `tests/integration/` | ✅ | 需环境变量开启 |
+| 17 | gated e2e 测试文件存在，默认不运行真实 runtime | `tests/integration/` | ✅ | 需环境变量开启 |
+| 18 | 真实 SDK/CLI e2e 在 opencode 环境中跑通 | `tests/integration/` | ⏭️ | 环境未就绪，延期验证 |
 
 ## 3. 代码质量审查
 
@@ -58,7 +60,7 @@
 ## 4. 验收结论
 
 - **总体状态**: ⚠️ 有条件通过
-- **遗留问题数**: 1（高: 0, 中: 0, 低: 1）
+- **遗留问题数**: 2（高: 0, 中: 0, 低: 2）
 - **是否可进入下一阶段**: 是
 
 ## 5. 后续行动

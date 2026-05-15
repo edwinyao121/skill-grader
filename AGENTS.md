@@ -22,6 +22,7 @@
   - `hooks.md`：git hook
 - `docs/plan/IMPLEMENTATION_PLAN_new.md`：实现计划与任务分阶段
 - `docs/reference/`：外部参考资料
+- `docs/guides/`：通用 harness 经验和操作指南
 - `docs/interact/`：与 AI 交互的讨论记录
 - `docs/archive/`：归档的历史文档
 
@@ -87,10 +88,10 @@ chore: 新增 .gitignore
 **任务级循环（实现 agent 自行验证）：**
 
 ```
-读取任务 → 实现代码 → 实现测试 → 运行 npm test 验证 → 通过后更新 checkbox → 提交 → 下一个任务
+读取任务 → 实现代码 → 实现测试 → 运行定向 npm test 验证 → 通过后更新 checkbox → 下一个任务
 ```
 
-每个任务完成后，实现 agent 自己运行 `npm test -- <该任务的测试文件>` 确认通过，然后提交。
+每个任务完成后，实现 agent 自己运行 `npm test -- <该任务的测试文件>` 确认通过。任务级验证只证明当前任务的定向验收，不替代 Phase 级验收。
 
 **Phase 级验收（subagent 独立验证）：**
 
@@ -110,12 +111,12 @@ Phase X 验证结果：pass / fail
 ```
 
 **决策：**
-- pass → Phase 完成，继续下一个 Phase
-- fail → 修复后重新启动验证 subagent
+- pass → Phase 完成，按提交流程提交，然后继续下一个 Phase
+- fail → 修复后重新启动验证 subagent，不提交、不进入下一 Phase
 
 ### 提交流程
 
-验证通过后，按以下步骤提交：
+Phase 级验证通过后，按以下步骤提交：
 
 1. `git status` — 确认无多余文件、无未完成的修改
 2. `git diff --stat` — 查看变更范围
@@ -123,7 +124,7 @@ Phase X 验证结果：pass / fail
 4. `git add <具体文件>` — 只添加本次任务相关的文件，不要 `git add -A`
 5. `git commit -m "范围: 动作描述"` — 使用中文提交信息
 
-提交信息的范围参照上方「提交规范」中的范围列表。一个 Phase 的多个任务可以合并为一次提交，但必须在所有任务都通过验证后才能合并。
+提交信息的范围参照上方「提交规范」中的范围列表。默认按 Phase 合并提交；如需任务级提交，必须保证该任务已通过定向验证，且 Phase 验证失败时用后续修复提交处理，不得改写已提交历史。
 
 ### 验证 subagent 的职责
 

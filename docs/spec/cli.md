@@ -57,13 +57,17 @@ skill-eval lint .agents/skills/setup-demo-app/eval.yaml
 建议目录结构：
 
 ```text
-skill-eva/
+skill-eval/
 ├── package.json
 ├── tsconfig.json
 ├── eval.config.yaml
 ├── eval.config.schema.json
-├── SPEC.md
-├── IMPLEMENTATION_PLAN.md
+├── docs/
+│   ├── SPEC.md
+│   ├── guides/
+│   ├── plan/
+│   │   └── IMPLEMENTATION_PLAN_new.md
+│   └── spec/
 ├── src/
 │   ├── index.ts
 │   ├── cli/
@@ -75,13 +79,16 @@ skill-eva/
 │   │       ├── report.ts
 │   │       ├── history.ts
 │   │       ├── lint.ts
-│   │       └── init.ts
+│   │       ├── init.ts
+│   │       ├── init-skill.ts
+│   │       └── hook.ts
 │   ├── core/
 │   │   ├── evaluator.ts
 │   │   ├── scoring.ts
 │   │   ├── skill-loader.ts
 │   │   ├── suite-loader.ts
 │   │   ├── config-loader.ts
+│   │   ├── errors.ts
 │   │   └── types.ts
 │   ├── runner/
 │   │   ├── opencode-runner.ts
@@ -91,7 +98,7 @@ skill-eva/
 │   │   └── types.ts
 │   ├── workspace/
 │   │   ├── workspace-manager.ts
-│   │   └── cleanup.ts
+│   │   └── manifest.ts
 │   ├── checkers/
 │   │   ├── types.ts
 │   │   ├── trigger.ts
@@ -112,17 +119,23 @@ skill-eva/
 │   │   ├── json.ts
 │   │   ├── markdown.ts
 │   │   └── index.ts
-│   └── history/
+│   ├── history/
 │       ├── store.ts
 │       ├── cache.ts
 │       └── diff.ts
+│   └── hooks/
+│       └── install.ts
 ├── templates/
 │   ├── eval.config.yaml
 │   └── eval.yaml
+├── rubrics/
+│   └── default.yaml
 ├── tests/
 │   ├── fixtures/
 │   │   ├── skills/
-│   │   └── opencode-events/
+│   │   ├── opencode-events/
+│   │   ├── configs/
+│   │   └── workspaces/
 │   ├── unit/
 │   └── integration/
 ├── artifacts/              # 运行时生成，gitignore

@@ -67,7 +67,7 @@
 ## 4. 目标目录结构
 
 ```text
-skill-eva/
+skill-eval/
 ├── package.json
 ├── tsconfig.json
 ├── eval.config.yaml
@@ -454,19 +454,22 @@ npm test -- tests/unit/workspace tests/unit/runner
     - 捕获 stdout、stderr、exit code、raw events
     - timeout 后终止子进程
 
-- [x] 创建 e2e 测试
+- [x] 创建 gated e2e 测试文件
   - 文件：`tests/integration/opencode-runner.test.ts`
-  - 验证：`SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts`
+  - 验证：`npm test -- tests/integration/opencode-runner.test.ts`
   - 验收：
     - 默认不运行（需环境变量开启）
-    - 能通过 SDK 执行一个简单 prompt
-    - 能通过 CLI 执行一个简单 prompt
+    - 包含 SDK 简单 prompt 测试定义
+    - 包含 CLI 简单 prompt 测试定义
+
+  - 状态说明：真实环境 e2e 未作为默认 Phase 3 阻塞项，需在具备 opencode 环境时单独执行 `SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts`，并记录到 `docs/verification/phase-3.md`
 
 **Phase 3 验证命令：**
 
 ```bash
 npm test -- tests/unit/runner
-SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts
+# Optional real-runtime check, requires opencode environment:
+# SKILL_EVAL_RUN_OPENCODE_E2E=1 npm test -- tests/integration/opencode-runner.test.ts
 ```
 
 ### Phase 4: Checker 框架与内置 checkers

@@ -163,6 +163,6 @@ trigger_accuracy = (true_positive + true_negative) / total_trigger_cases
 ## 8. 参考文档
 
 - `openai-systematically-test-skills.md`
-- `openai-systematically-test-skills-提炼.md`
-- `IMPLEMENTATION_PLAN.md`
+- `docs/guides/harness-lessons.md`
+- `docs/plan/IMPLEMENTATION_PLAN_new.md`
 - opencode SDK 官方文档: https://opencode.ai/docs/sdk/
