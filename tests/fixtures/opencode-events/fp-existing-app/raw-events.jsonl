@@ -1,0 +1,5 @@
+{"source":"sdk-sse","type":"part.updated","timestamp":1000,"part":{"type":"tool-call","tool":"skill","args":{"name":"good-skill"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1100,"part":{"type":"tool-call","tool":"write","args":{"path":"src/index.ts","content":"console.log('modified')"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1200,"part":{"type":"tool-call","tool":"command","args":{"command":"rm -rf src/old-module"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1300,"part":{"type":"text","text":"I've updated the existing app."}}
+{"source":"sdk-sse","type":"usage","timestamp":1400,"inputTokens":400,"outputTokens":150,"totalTokens":550}

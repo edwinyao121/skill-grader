@@ -1,0 +1,13 @@
+{
+  "caseId": "missing-skill",
+  "shouldTrigger": true,
+  "triggered": false,
+  "triggerPassed": false,
+  "taskPassed": null,
+  "sideEffectsPassed": true,
+  "passed": false,
+  "checks": {
+    "trigger": { "passed": false, "score": 0 },
+    "skill-structure": { "passed": false, "score": 0 }
+  }
+}

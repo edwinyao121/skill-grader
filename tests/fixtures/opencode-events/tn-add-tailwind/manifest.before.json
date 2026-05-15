@@ -1,0 +1,11 @@
+{
+  "rootDir": "/tmp/workspace/tn-add-tailwind",
+  "files": [
+    {
+      "path": "package.json",
+      "sizeBytes": 50,
+      "sha256": "existing123",
+      "kind": "config"
+    }
+  ]
+}

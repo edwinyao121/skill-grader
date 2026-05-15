@@ -1,0 +1,14 @@
+{
+  "caseId": "explicit-create",
+  "shouldTrigger": true,
+  "triggered": true,
+  "triggerPassed": true,
+  "taskPassed": true,
+  "sideEffectsPassed": true,
+  "passed": true,
+  "checks": {
+    "trigger": { "passed": true, "score": 100 },
+    "artifact-exists": { "passed": true, "score": 100, "breakdown": { "tsconfig.json": true, "package.json": true } },
+    "command-exec": { "passed": true, "score": 100, "breakdown": { "npm install": true } }
+  }
+}

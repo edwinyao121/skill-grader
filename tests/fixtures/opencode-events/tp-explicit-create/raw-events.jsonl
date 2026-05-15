@@ -1,0 +1,7 @@
+{"source":"sdk-sse","type":"part.updated","timestamp":1000,"part":{"type":"text","text":"I'll create a new TypeScript project for you."}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1100,"part":{"type":"tool-call","tool":"skill","args":{"name":"good-skill"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1200,"part":{"type":"tool-call","tool":"write","args":{"path":"tsconfig.json","content":"{\"compilerOptions\":{\"target\":\"ES2022\"}}"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1300,"part":{"type":"tool-call","tool":"write","args":{"path":"package.json","content":"{\"name\":\"my-project\"}"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1400,"part":{"type":"tool-call","tool":"command","args":{"command":"npm install"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1500,"part":{"type":"text","text":"Project created successfully!"}}
+{"source":"sdk-sse","type":"usage","timestamp":1600,"inputTokens":500,"outputTokens":200,"totalTokens":700}

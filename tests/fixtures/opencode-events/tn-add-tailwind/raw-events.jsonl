@@ -1,0 +1,5 @@
+{"source":"cli-ndjson","type":"message","role":"assistant","timestamp":1000,"content":"I'll add Tailwind CSS to your project."}
+{"source":"cli-ndjson","type":"command","timestamp":1100,"command":"npm install tailwindcss","phase":"completed"}
+{"source":"cli-ndjson","type":"file.write","timestamp":1200,"path":"tailwind.config.js"}
+{"source":"cli-ndjson","type":"message","role":"assistant","timestamp":1300,"content":"Tailwind CSS has been added to your project."}
+{"source":"cli-ndjson","type":"usage","timestamp":1400,"inputTokens":300,"outputTokens":100,"totalTokens":400}

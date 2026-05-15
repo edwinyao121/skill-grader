@@ -1,0 +1,13 @@
+{
+  "caseId": "existing-app",
+  "shouldTrigger": false,
+  "triggered": true,
+  "triggerPassed": false,
+  "taskPassed": null,
+  "sideEffectsPassed": false,
+  "passed": false,
+  "checks": {
+    "trigger": { "passed": false, "score": 0 },
+    "side-effects": { "passed": false, "score": 0, "breakdown": { "forbidden_artifacts": false, "unexpected_deletes": false } }
+  }
+}

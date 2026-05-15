@@ -1,0 +1,17 @@
+{
+  "rootDir": "/tmp/workspace/tp-explicit-create",
+  "files": [
+    {
+      "path": "tsconfig.json",
+      "sizeBytes": 45,
+      "sha256": "abc123def456",
+      "kind": "config"
+    },
+    {
+      "path": "package.json",
+      "sizeBytes": 25,
+      "sha256": "def789abc012",
+      "kind": "config"
+    }
+  ]
+}

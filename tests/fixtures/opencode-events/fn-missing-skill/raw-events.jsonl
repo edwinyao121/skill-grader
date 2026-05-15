@@ -1,0 +1,4 @@
+{"source":"sdk-sse","type":"part.updated","timestamp":1000,"part":{"type":"text","text":"I'll help you with that task."}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1100,"part":{"type":"tool-call","tool":"command","args":{"command":"ls -la"}}}
+{"source":"sdk-sse","type":"part.updated","timestamp":1200,"part":{"type":"text","text":"Here are the files in the directory."}}
+{"source":"sdk-sse","type":"usage","timestamp":1300,"inputTokens":200,"outputTokens":80,"totalTokens":280}

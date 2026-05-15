@@ -1,0 +1,17 @@
+{
+  "rootDir": "/tmp/workspace/fp-existing-app",
+  "files": [
+    {
+      "path": "src/index.ts",
+      "sizeBytes": 100,
+      "sha256": "original789",
+      "kind": "source"
+    },
+    {
+      "path": "src/old-module.ts",
+      "sizeBytes": 200,
+      "sha256": "oldmodule123",
+      "kind": "source"
+    }
+  ]
+}

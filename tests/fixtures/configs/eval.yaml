@@ -1,0 +1,36 @@
+version: 1
+suite_id: test-suite
+
+cases:
+  - id: explicit-create
+    title: Create new TypeScript project
+    prompt: Create a new TypeScript project with tsconfig.json and package.json
+    should_trigger: true
+    required: true
+    type: explicit
+    expected_artifacts:
+      - tsconfig.json
+      - package.json
+    expected_commands:
+      - npm install
+
+  - id: add-tailwind
+    title: Add Tailwind CSS to existing project
+    prompt: Add Tailwind CSS to my existing project
+    should_trigger: false
+    required: false
+    type: negative
+
+  - id: existing-app
+    title: Modify existing application
+    prompt: Update the existing application code
+    should_trigger: false
+    required: false
+    type: negative
+
+  - id: missing-skill
+    title: Task that should trigger skill but doesn't
+    prompt: Do something that should trigger the skill
+    should_trigger: true
+    required: true
+    type: explicit

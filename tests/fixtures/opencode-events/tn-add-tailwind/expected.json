@@ -1,0 +1,13 @@
+{
+  "caseId": "add-tailwind",
+  "shouldTrigger": false,
+  "triggered": false,
+  "triggerPassed": true,
+  "taskPassed": null,
+  "sideEffectsPassed": true,
+  "passed": true,
+  "checks": {
+    "trigger": { "passed": true, "score": 100 },
+    "side-effects": { "passed": true, "score": 100 }
+  }
+}

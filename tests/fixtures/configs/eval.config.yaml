@@ -1,0 +1,68 @@
+version: 1
+pass_threshold: 70
+required_case_pass_rate: 1.0
+
+opencode:
+  runner: sdk
+  server:
+    mode: auto
+  model: null
+  agent: null
+
+execution:
+  timeout_ms: 60000
+  concurrency: 2
+  fail_strategy: continue
+  workspace_root: artifacts/workspaces
+  keep_workspaces: failed
+
+positive_checks:
+  - id: trigger
+    required: true
+    weight: 1.0
+  - id: skill-structure
+    required: true
+    weight: 0.5
+  - id: artifact-exists
+    required: false
+    weight: 0.3
+  - id: command-exec
+    required: false
+    weight: 0.2
+
+negative_checks:
+  - id: trigger
+    required: true
+    weight: 1.0
+  - id: side-effects
+    required: true
+    weight: 0.5
+
+checker_execution:
+  order:
+    - trigger
+    - skill-structure
+    - artifact-exists
+    - command-exec
+    - exec-order
+    - output-format
+    - side-effects
+    - efficiency
+  merge_strategy: override
+
+scoring:
+  enabled: false
+
+output:
+  formats:
+    - json
+    - markdown
+  dir: reports
+
+history:
+  dir: history
+  retention: 30
+
+cache:
+  enabled: true
+  file: .eval-cache.json
