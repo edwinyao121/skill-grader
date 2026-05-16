@@ -470,4 +470,52 @@ describe('evaluateSuite', () => {
 
     await expect(evaluateSuite(config)).rejects.toThrow(EvaluatorError);
   });
+
+  it('failStrategy=retry 时应重试失败的 case 结果', async () => {
+    const { executeCheckers } = await import('../../../src/checkers/index.js');
+    const { runCase } = await import('../../../src/runner/opencode-runner.js');
+
+    let triggerAttempt = 0;
+    vi.mocked(executeCheckers).mockImplementation(async (_ctx: unknown, configs: CheckConfig[]) => {
+      triggerAttempt++;
+      const triggered = triggerAttempt > 1;
+
+      return configs.map(config => ({
+        id: config.id,
+        name: config.id,
+        passed: config.id !== 'trigger' || triggered,
+        required: config.required ?? false,
+        score: config.id !== 'trigger' || triggered ? 100 : 0,
+        weight: config.weight ?? 1,
+        details: triggered ? 'Check passed' : 'Trigger missing',
+        breakdown: config.id === 'trigger' ? {
+          'trigger-detected': {
+            passed: triggered,
+            score: triggered ? 100 : 0,
+            detail: triggered ? 'Trigger detected' : 'No trigger',
+          },
+        } : undefined,
+        evidence: [],
+        durationMs: 5,
+      }));
+    });
+
+    vi.mocked(runCase).mockResolvedValue({
+      trace: [{ type: 'skill', action: 'triggered', skillName: 'test-skill' }],
+      rawEvents: [],
+      execution: makeExecution(),
+    });
+
+    const result = await evaluateSuite(makeConfig({
+      caseIds: ['tp-case'],
+      execution: {
+        ...makeConfig().execution,
+        failStrategy: 'retry',
+        retryCount: 1,
+      },
+    }));
+
+    expect(result.caseResults[0].passed).toBe(true);
+    expect(runCase).toHaveBeenCalledTimes(2);
+  });
 });

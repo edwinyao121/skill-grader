@@ -351,8 +351,10 @@ export async function evaluateSuite(
         config,
       };
 
-      // 支持重试
-      return executeWithRetry(input, config.execution.retryCount);
+      const retryCount = config.execution.failStrategy === 'retry'
+        ? config.execution.retryCount
+        : 0;
+      return executeWithRetry(input, retryCount);
     });
 
     const batchResults = await Promise.allSettled(batchPromises);
@@ -468,7 +470,10 @@ async function executeWithRetry(
 
   for (let attempt = 0; attempt <= retryCount; attempt++) {
     try {
-      return await evaluateCase(input);
+      const result = await evaluateCase(input);
+      if (result.passed || attempt >= retryCount) {
+        return result;
+      }
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       if (attempt < retryCount) {
@@ -478,5 +483,5 @@ async function executeWithRetry(
     }
   }
 
-  throw lastError;
+  throw lastError ?? new EvaluatorError('case 重试后仍未通过', 'CASE_RETRY_FAILED', input.case.id);
 }

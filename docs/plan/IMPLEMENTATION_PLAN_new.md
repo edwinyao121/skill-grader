@@ -899,15 +899,15 @@ tests/fixtures/
 
 最小 fixture 必须覆盖：
 
-- [ ] TP：正例触发且产物通过
-- [ ] FN：正例未触发
-- [ ] TN：负例未触发且无副作用
-- [ ] FP：负例误触发
-- [ ] `triggered = null`：adapter 无法判断触发状态
-- [ ] cache hit
-- [ ] `--force` 绕过 cache
-- [ ] timeout
-- [ ] forbidden artifact
+- [x] TP：正例触发且产物通过
+- [x] FN：正例未触发
+- [x] TN：负例未触发且无副作用
+- [x] FP：负例误触发
+- [x] `triggered = null`：adapter 无法判断触发状态
+- [x] cache hit
+- [x] `--force` 绕过 cache
+- [x] timeout
+- [x] forbidden artifact
 
 ## 8. 里程碑
 
@@ -945,13 +945,13 @@ tests/fixtures/
 
 ## 11. 完成定义
 
-- [ ] `skill-eval init` 能生成全局配置模板
-- [ ] `skill-eval init-skill <path>` 能生成 skill 级 eval 模板
-- [ ] `skill-eval run <skill-path>` 能运行多个 prompt cases
-- [ ] 每个 case 都保存 raw events、trace、runner log、manifest、result；CLI fallback 额外保存 stdout/stderr
-- [ ] 正例和负例触发判定符合 `docs/spec/semantics.md` 判定语义
-- [ ] JSON 报告能被 CI 读取
-- [ ] Markdown 报告能定位失败 case 和 evidence
-- [ ] 至少一套 fixture 覆盖 TP/TN/FP/FN
-- [ ] cache key 覆盖所有影响结果的输入
-- [ ] 文档明确第一版只支持 opencode，runner 默认 SDK-first 且保留 CLI fallback
+- [x] `skill-eval init` 能生成全局配置模板
+- [x] `skill-eval init-skill <path>` 能生成 skill 级 eval 模板
+- [x] `skill-eval run <skill-path>` 能运行多个 prompt cases
+- [x] 每个 case 都保存 raw events、trace、runner log、manifest、result；CLI fallback 额外保存 stdout/stderr
+- [x] 正例和负例触发判定符合 `docs/spec/semantics.md` 判定语义
+- [x] JSON 报告能被 CI 读取
+- [x] Markdown 报告能定位失败 case 和 evidence
+- [x] 至少一套 fixture 覆盖 TP/TN/FP/FN
+- [x] cache key 覆盖所有影响结果的输入
+- [x] 文档明确第一版只支持 opencode，runner 默认 SDK-first 且保留 CLI fallback

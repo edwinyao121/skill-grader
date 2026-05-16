@@ -6,11 +6,14 @@
 import { resolve } from 'path';
 import { evaluateSuite, type EvaluatorConfig } from '../../core/evaluator.js';
 import { loadGlobalConfig } from '../../core/config-loader.js';
+import { loadSkillMeta } from '../../core/skill-loader.js';
+import { loadEvalSuite } from '../../core/suite-loader.js';
 import { generateJsonReport } from '../../report/json.js';
 import { generateMarkdownReport } from '../../report/markdown.js';
 import { HistoryStore } from '../../history/store.js';
 import { CacheManager, buildCacheKey } from '../../history/cache.js';
 import { createHash } from 'crypto';
+import type { CacheKey, EvalResult } from '../../core/types.js';
 
 export interface RunOptions {
   case?: string;
@@ -22,6 +25,68 @@ export interface RunOptions {
   output?: string;
   format?: string;
   required?: boolean;
+}
+
+function stableHash(value: unknown): string {
+  return createHash('sha256')
+    .update(stableStringify(value))
+    .digest('hex');
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(item => stableStringify(item)).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map(key => (
+      `${JSON.stringify(key)}:${stableStringify(record[key])}`
+    )).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function buildRunCacheKey(
+  skillPath: string,
+  globalConfigPath: string | undefined,
+  evaluatorConfig: EvaluatorConfig
+): CacheKey {
+  const skill = loadSkillMeta(skillPath);
+  const { suite, configHash, suiteHash } = loadEvalSuite(skillPath, globalConfigPath);
+  let cases = suite.cases;
+  if (evaluatorConfig.requiredOnly) {
+    cases = cases.filter(c => c.required);
+  }
+  if (evaluatorConfig.caseIds && evaluatorConfig.caseIds.length > 0) {
+    cases = cases.filter(c => evaluatorConfig.caseIds!.includes(c.id));
+  }
+
+  const cacheSeed = {
+    skillMdHash: skill.skillMdHash,
+    filesHash: skill.filesHash,
+    configHash,
+    suiteHash,
+    toolVersion: '0.1.0',
+    opencodeVersion: '',
+  } as EvalResult;
+
+  return buildCacheKey(cacheSeed, {
+    workspaceFixtureHash: stableHash(cases.map(testCase => ({
+      id: testCase.id,
+      workspace: testCase.workspace ?? null,
+    }))),
+    rubricsHash: stableHash(cases.map(testCase => ({
+      id: testCase.id,
+      rubric: testCase.rubric ?? null,
+    }))),
+    runnerConfigHash: stableHash({
+      runner: evaluatorConfig.runnerConfig,
+      caseIds: evaluatorConfig.caseIds ?? null,
+      requiredOnly: evaluatorConfig.requiredOnly ?? false,
+      execution: evaluatorConfig.execution,
+    }),
+    scoringStrategyHash: stableHash(evaluatorConfig.scoring),
+  });
 }
 
 export async function runCommand(skillPath: string, options: RunOptions): Promise<number> {
@@ -83,11 +148,13 @@ export async function runCommand(skillPath: string, options: RunOptions): Promis
       requiredOnly: options.required,
     };
 
-    // 检查缓存
-    if (!options.force && globalConfig.cache?.enabled !== false) {
-      const cacheManager = new CacheManager(globalConfig.cache?.file);
-      // 缓存检查需要完整结果，这里先跳过，由 evaluator 内部处理
-    }
+    const cacheEnabled = globalConfig.cache?.enabled !== false;
+    const cacheManager = cacheEnabled
+      ? new CacheManager(globalConfig.cache?.file)
+      : null;
+    const cacheKey = cacheEnabled
+      ? buildRunCacheKey(absoluteSkillPath, globalConfigPath, evaluatorConfig)
+      : null;
 
     if (!options.quiet) {
       console.log(`正在评估 skill: ${absoluteSkillPath}`);
@@ -96,8 +163,18 @@ export async function runCommand(skillPath: string, options: RunOptions): Promis
       }
     }
 
+    let result: EvalResult | null = null;
+    if (cacheManager && cacheKey && !options.force) {
+      result = cacheManager.get(cacheKey);
+    }
+
     // 运行评估
-    const result = await evaluateSuite(evaluatorConfig);
+    if (!result) {
+      result = await evaluateSuite(evaluatorConfig);
+      if (cacheManager && cacheKey) {
+        cacheManager.set(cacheKey, result);
+      }
+    }
 
     // 生成报告
     const outputDir = options.output ? resolve(options.output) : globalConfig.output?.dir ?? './reports';

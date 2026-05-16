@@ -186,6 +186,40 @@ harness 的报告不是附属输出，而是调试入口。报告至少回答：
 
 它不应重复大量规格内容。规格变更应优先改 `docs/spec/` 和 `docs/plan/`，`AGENTS.md` 只保留协作规则和路由。
 
+## 15. Phase 验收要核对语义，不只核对测试通过
+
+全量测试通过只能证明已有断言没有失败，不能证明 Phase 验收语义完整。Phase 级验证必须逐条读验收条件，并对照源码和测试确认：
+
+- 策略字段是否真的控制行为，而不是只进入配置对象
+- option 是否真的影响调用路径，而不是只被 CLI 接收
+- storage 层测试是否覆盖到实际命令或 evaluator 调用侧
+- 命令注册是否有直接行为测试，而不是只靠 help 或间接路径
+
+独立验证 agent 的价值在于寻找“实现打勾但语义未闭环”的缺口。发现缺口后，先补能失败的验收测试，再改实现。
+
+## 16. Cache 和 force 必须在调用侧测试
+
+cache 模块自己的 `get/set/key` 测试不足以证明 harness 使用了缓存。至少还要在 `run` 或等价入口验证：
+
+- cache hit 时跳过真实 evaluator / runner
+- cache miss 时运行 evaluator 并写入结果
+- `--force` 时跳过 cache read，但仍允许更新 cache
+- cache key 包含 case 过滤、required-only、runner config、workspace fixture 和 scoring 相关输入
+
+如果只在 cache storage 层模拟 `--force`，很容易出现“缓存功能存在但产品入口完全没用上”的假通过。
+
+## 17. CLI 子命令要有直接行为测试
+
+CLI help 和命令注册只能证明入口存在，不能证明子命令语义正确。每个规格承诺的子命令都应有直接测试覆盖核心行为：
+
+- `run`：case 过滤、required-only、force/cache、退出码
+- `scan`：递归发现 skill 目录，并对每个 skill 调用 run/evaluator
+- `case`：转换为单 case 运行
+- `report` / `history`：只读历史，不启动 runtime
+- `hook`：安装或生成的 hook 脚本能调用正确命令
+
+这类测试可以 mock runtime，但不能只测试 parser 是否接受参数。
+
 ## 核心原则
 
 harness 项目的可信度来自证据链，不来自测试数量。规格、trace、artifact、checker、报告、验证记录必须能互相对上。

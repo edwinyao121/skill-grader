@@ -47,15 +47,28 @@ vi.mock('../../src/history/store.js', () => {
 
 // Mock CacheManager as a class
 vi.mock('../../src/history/cache.js', () => {
+  const cacheGetMock = vi.fn(() => null);
+  const cacheSetMock = vi.fn();
+  const cacheClearMock = vi.fn();
+  const cacheSizeMock = vi.fn(() => 0);
+  const buildCacheKeyMock = vi.fn(() => ({}));
+
   class MockCacheManager {
-    get = vi.fn(() => null);
-    set = vi.fn();
-    clear = vi.fn();
-    size = vi.fn(() => 0);
+    get = cacheGetMock;
+    set = cacheSetMock;
+    clear = cacheClearMock;
+    size = cacheSizeMock;
   }
   return {
     CacheManager: MockCacheManager,
-    buildCacheKey: vi.fn(() => ({})),
+    buildCacheKey: buildCacheKeyMock,
+    __cacheMocks: {
+      get: cacheGetMock,
+      set: cacheSetMock,
+      clear: cacheClearMock,
+      size: cacheSizeMock,
+      buildCacheKey: buildCacheKeyMock,
+    },
   };
 });
 
@@ -268,6 +281,69 @@ describe('CLI 集成测试', () => {
       );
     });
 
+    it('缓存命中时应跳过 evaluator 并生成报告', async () => {
+      const { runCommand } = await import('../../src/cli/commands/run.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+      const { generateJsonReport } = await import('../../src/report/json.js');
+      const cacheModule = await import('../../src/history/cache.js') as any;
+
+      const cachedResult = makeEvalResult({ totalScore: 99 });
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      cacheModule.__cacheMocks.get.mockReturnValueOnce(cachedResult);
+
+      const exitCode = await runCommand(goodSkillPath, {
+        config: configPath,
+        quiet: true,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(cacheModule.__cacheMocks.get).toHaveBeenCalledOnce();
+      expect(evaluateSuite).not.toHaveBeenCalled();
+      expect(generateJsonReport).toHaveBeenCalledWith(cachedResult, 'reports');
+    });
+
+    it('缓存未命中时应写入成功结果', async () => {
+      const { runCommand } = await import('../../src/cli/commands/run.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+      const cacheModule = await import('../../src/history/cache.js') as any;
+
+      const result = makeEvalResult();
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(result as any);
+
+      const exitCode = await runCommand(goodSkillPath, {
+        config: configPath,
+        quiet: true,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(cacheModule.__cacheMocks.get).toHaveBeenCalledOnce();
+      expect(cacheModule.__cacheMocks.set).toHaveBeenCalledWith(expect.any(Object), result);
+    });
+
+    it('--force 应跳过缓存读取但仍更新缓存', async () => {
+      const { runCommand } = await import('../../src/cli/commands/run.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+      const cacheModule = await import('../../src/history/cache.js') as any;
+
+      const result = makeEvalResult();
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(result as any);
+
+      const exitCode = await runCommand(goodSkillPath, {
+        config: configPath,
+        force: true,
+        quiet: true,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(cacheModule.__cacheMocks.get).not.toHaveBeenCalled();
+      expect(cacheModule.__cacheMocks.set).toHaveBeenCalledWith(expect.any(Object), result);
+    });
+
     it('通过 CLI 入口解析时应把 --required 传给 run 命令', async () => {
       const { program } = await import('../../src/cli/index.js');
       const { evaluateSuite } = await import('../../src/core/evaluator.js');
@@ -344,6 +420,56 @@ describe('CLI 集成测试', () => {
 
       const exitCode = await lintCommand(goodSkillPath);
       expect(exitCode).toBe(0);
+    });
+  });
+
+  describe('scan 命令', () => {
+    it('应扫描 skill 目录并运行每个 suite', async () => {
+      const { scanCommand } = await import('../../src/cli/commands/scan.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+
+      const skillA = join(tmpDir, 'skills/a');
+      const skillB = join(tmpDir, 'skills/nested/b');
+      mkdirSync(skillA, { recursive: true });
+      mkdirSync(skillB, { recursive: true });
+      writeFileSync(join(skillA, 'SKILL.md'), '---\nname: a\ndescription: A\n---\n');
+      writeFileSync(join(skillB, 'SKILL.md'), '---\nname: b\ndescription: B\n---\n');
+      writeFileSync(join(skillA, 'eval.yaml'), 'version: 1\nsuite_id: a\ncases: []\n');
+      writeFileSync(join(skillB, 'eval.yaml'), 'version: 1\nsuite_id: b\ncases: []\n');
+
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(makeEvalResult() as any);
+
+      const exitCode = await scanCommand(join(tmpDir, 'skills'), {
+        config: configPath,
+        quiet: true,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(evaluateSuite).toHaveBeenCalledTimes(2);
+      expect(evaluateSuite).toHaveBeenCalledWith(expect.objectContaining({ skillPath: skillA }));
+      expect(evaluateSuite).toHaveBeenCalledWith(expect.objectContaining({ skillPath: skillB }));
+    });
+  });
+
+  describe('case 命令', () => {
+    it('应只运行指定 case', async () => {
+      const { caseCommand } = await import('../../src/cli/commands/case.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(makeEvalResult() as any);
+
+      const exitCode = await caseCommand(goodSkillPath, 'explicit-create', {
+        config: configPath,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(evaluateSuite).toHaveBeenCalledWith(
+        expect.objectContaining({ caseIds: ['explicit-create'] })
+      );
     });
   });
 

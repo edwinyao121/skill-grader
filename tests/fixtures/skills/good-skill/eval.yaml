@@ -1,0 +1,8 @@
+version: 1
+suite_id: good-skill-suite
+cases:
+  - id: explicit-create
+    prompt: Create a TypeScript project
+    should_trigger: true
+    required: true
+    type: explicit
