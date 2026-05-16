@@ -787,7 +787,7 @@ npm run build
 
 **目标：** 支持团队在 commit/push 前自动运行相关 skill eval，同时保持安全默认值。
 
-- [ ] 实现 pre-commit hook
+- [x] 实现 pre-commit hook
   - 文件：`src/hooks/install.ts`
   - 测试：`tests/unit/hooks/install.test.ts`
   - 验证：`npm test -- tests/unit/hooks/install.test.ts`
@@ -796,7 +796,7 @@ npm run build
     - 对变更的 skill 运行 required cases
     - 失败则阻止 commit
 
-- [ ] 实现 pre-push hook
+- [x] 实现 pre-push hook
   - 文件：`src/hooks/install.ts`
   - 测试：`tests/unit/hooks/install.test.ts`
   - 验证：`npm test -- tests/unit/hooks/install.test.ts`
@@ -805,14 +805,14 @@ npm run build
     - 对所有变更 skill 运行完整 suite
     - 失败则阻止 push
 
-- [ ] 实现 `SKILL_EVAL_SKIP` 环境变量
+- [x] 实现 `SKILL_EVAL_SKIP` 环境变量
   - 文件：`src/hooks/install.ts`
   - 测试：`tests/unit/hooks/install.test.ts`
   - 验证：`npm test -- tests/unit/hooks/install.test.ts`
   - 验收：
     - `SKILL_EVAL_SKIP=1` 时跳过 hook
 
-- [ ] 实现安全硬化
+- [x] 实现安全硬化
   - 文件：`src/report/markdown.ts`、`src/report/json.ts`
   - 测试：`tests/unit/report/markdown.test.ts`
   - 验证：`npm test -- tests/unit/report/markdown.test.ts`
@@ -820,7 +820,7 @@ npm run build
     - 报告不打印 API key、token、secret 环境变量
     - workspace 路径不允许逃逸 `workspace_root`
 
-- [ ] 创建 hook 集成测试
+- [x] 创建 hook 集成测试
   - 文件：`tests/integration/hooks.test.ts`
   - 验证：`npm test -- tests/integration/hooks.test.ts`
   - 验收：

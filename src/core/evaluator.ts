@@ -71,6 +71,7 @@ export interface EvaluatorConfig {
   requiredCasePassRate: number;
   force?: boolean;
   caseIds?: string[];
+  requiredOnly?: boolean;
 }
 
 // 单个 case 的执行输入（支持 fixture 注入）
@@ -293,6 +294,9 @@ export async function evaluateSuite(
 
   // 过滤 case
   let cases = suite.cases;
+  if (config.requiredOnly) {
+    cases = cases.filter(c => c.required);
+  }
   if (config.caseIds && config.caseIds.length > 0) {
     cases = cases.filter(c => config.caseIds!.includes(c.id));
   }

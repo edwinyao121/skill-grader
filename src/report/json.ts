@@ -5,9 +5,10 @@
  */
 
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
-import { resolve, dirname } from 'path';
+import { resolve } from 'path';
 import type { EvalResult } from '../core/types.js';
 import { toSnakeCase } from '../core/config-loader.js';
+import { redactForReport } from './redact.js';
 
 /**
  * 生成 JSON 报告
@@ -27,7 +28,7 @@ export function generateJsonReport(
   const filePath = resolve(dir, `${result.skillName}.json`);
 
   // 转为 snake_case 并序列化
-  const snakeResult = toSnakeCase(result);
+  const snakeResult = redactForReport(toSnakeCase(result));
   const content = JSON.stringify(snakeResult, null, 2);
 
   writeFileSync(filePath, content, 'utf-8');

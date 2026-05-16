@@ -62,39 +62,39 @@ find_skill_dir() {
   return 1
 }
 
+changed_skills_file=$(git rev-parse --git-path skill-eval-changed-skills)
+
 # 获取 staged 文件所属的 skill 目录
-changed_skills=""
-for changed_file in $(git diff --cached --name-only --diff-filter=ACMR); do
+git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r changed_file; do
   skill_dir=$(find_skill_dir "$changed_file")
   if [ -n "$skill_dir" ]; then
-    changed_skills="$changed_skills
-$skill_dir"
+    printf "%s\n" "$skill_dir"
   fi
-done
+done | sed '/^$/d' | sort -u > "$changed_skills_file"
 
-changed_skills=$(printf "%s\n" "$changed_skills" | sed '/^$/d' | sort -u)
-
-if [ -z "$changed_skills" ]; then
+if [ ! -s "$changed_skills_file" ]; then
+  rm -f "$changed_skills_file"
   exit 0
 fi
 
 echo "skill-eval: 检测到变更的 skills:"
-echo "$changed_skills" | sed 's/^/  /'
+sed 's/^/  /' "$changed_skills_file"
 
 exit_code=0
-for skill_dir in $changed_skills; do
+while IFS= read -r skill_dir; do
   if [ -f "$skill_dir/eval.yaml" ]; then
     echo ""
     echo "skill-eval: 正在评估 $skill_dir ..."
-    npx skill-eval run "$skill_dir" --quiet
+    npx skill-eval run "$skill_dir" --required --quiet
     result=$?
     if [ $result -ne 0 ]; then
       echo "skill-eval: $skill_dir 评估失败 (exit code: $result)"
       exit_code=1
     fi
   fi
-done
+done < "$changed_skills_file"
 
+rm -f "$changed_skills_file"
 exit $exit_code
 `;
 }
@@ -134,27 +134,26 @@ find_skill_dir() {
   return 1
 }
 
+changed_skills_file=$(git rev-parse --git-path skill-eval-changed-skills)
+
 # 获取变更文件所属的 skill 目录
-changed_skills=""
-for changed_file in $(git diff --name-only @{upstream}...HEAD 2>/dev/null); do
+git diff --name-only @{upstream}...HEAD 2>/dev/null | while IFS= read -r changed_file; do
   skill_dir=$(find_skill_dir "$changed_file")
   if [ -n "$skill_dir" ]; then
-    changed_skills="$changed_skills
-$skill_dir"
+    printf "%s\n" "$skill_dir"
   fi
-done
+done | sed '/^$/d' | sort -u > "$changed_skills_file"
 
-changed_skills=$(printf "%s\n" "$changed_skills" | sed '/^$/d' | sort -u)
-
-if [ -z "$changed_skills" ]; then
+if [ ! -s "$changed_skills_file" ]; then
+  rm -f "$changed_skills_file"
   exit 0
 fi
 
 echo "skill-eval: 检测到变更的 skills:"
-echo "$changed_skills" | sed 's/^/  /'
+sed 's/^/  /' "$changed_skills_file"
 
 exit_code=0
-for skill_dir in $changed_skills; do
+while IFS= read -r skill_dir; do
   if [ -f "$skill_dir/eval.yaml" ]; then
     echo ""
     echo "skill-eval: 正在评估 $skill_dir ..."
@@ -165,8 +164,9 @@ for skill_dir in $changed_skills; do
       exit_code=1
     fi
   fi
-done
+done < "$changed_skills_file"
 
+rm -f "$changed_skills_file"
 exit $exit_code
 `;
 }

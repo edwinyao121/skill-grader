@@ -8,7 +8,7 @@ import { resolve } from 'path';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { generateJsonReport } from '../../../src/report/json.js';
-import type { EvalResult } from '../../../src/core/types.js';
+import type { EvalResult, EvalCaseResult } from '../../../src/core/types.js';
 
 function makeEvalResult(overrides?: Partial<EvalResult>): EvalResult {
   return {
@@ -40,6 +40,34 @@ function makeEvalResult(overrides?: Partial<EvalResult>): EvalResult {
     durationMs: 5000,
     tokenUsage: { inputTokens: 100, outputTokens: 200, totalTokens: 300 },
     reportFiles: [],
+    ...overrides,
+  };
+}
+
+function makeCaseResult(overrides?: Partial<EvalCaseResult>): EvalCaseResult {
+  return {
+    id: 'test-case',
+    type: 'explicit',
+    shouldTrigger: true,
+    triggered: true,
+    triggerPassed: true,
+    taskPassed: true,
+    sideEffectsPassed: true,
+    passed: true,
+    score: 90,
+    checkResults: [],
+    scoreResults: [],
+    execution: {
+      runner: 'opencode',
+      runnerMode: 'sdk',
+      rawEventFile: '/artifacts/runs/abc/cases/test-case/raw-events.jsonl',
+      traceFile: '/artifacts/runs/abc/cases/test-case/trace.json',
+      workspaceDir: '/workspaces/abc/test-case',
+      durationMs: 3000,
+      timedOut: false,
+      tokenUsage: { inputTokens: 50, outputTokens: 100, totalTokens: 150 },
+    },
+    artifacts: { rootDir: '/workspaces/abc/test-case', files: [] },
     ...overrides,
   };
 }
@@ -98,5 +126,38 @@ describe('generateJsonReport', () => {
 
     const content = JSON.parse(readFileSync(filePath, 'utf-8'));
     expect(content.skill_name).toBe('test-skill');
+  });
+
+  it('应脱敏 JSON 报告中的 API key、token 和 secret', () => {
+    const result = makeEvalResult({
+      caseResults: [
+        makeCaseResult({
+          checkResults: [{
+            id: 'trigger',
+            name: 'trigger',
+            passed: false,
+            required: true,
+            score: 0,
+            weight: 1,
+            details: 'OPENAI_API_KEY=sk-test-secret github_token: ghp_testtoken',
+            evidence: [{
+              kind: 'message',
+              ref: 'env',
+              excerpt: 'DATABASE_SECRET="db-secret" normal=value',
+            }],
+            durationMs: 10,
+          }],
+        }),
+      ],
+    });
+
+    const filePath = generateJsonReport(result, tmpDir);
+    const content = readFileSync(filePath, 'utf-8');
+
+    expect(content).not.toContain('sk-test-secret');
+    expect(content).not.toContain('ghp_testtoken');
+    expect(content).not.toContain('db-secret');
+    expect(content).toContain('[REDACTED]');
+    expect(content).toContain('normal=value');
   });
 });

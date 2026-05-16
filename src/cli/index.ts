@@ -43,6 +43,7 @@ program
   .command('run <skill-path>')
   .description('运行单个 skill 的 eval suite')
   .option('--case <id>', '只运行指定 case')
+  .option('--required', '只运行 required cases')
   .option('--force', '忽略缓存并重新运行')
   .option('--concurrency <n>', '并发 case 数量')
   .option('--verbose, -v', '输出详细日志')

@@ -375,6 +375,14 @@ describe('evaluateSuite', () => {
     expect(result.caseResults[0].id).toBe('tp-case');
   });
 
+  it('requiredOnly 应只运行 required cases', async () => {
+    const config = makeConfig({ requiredOnly: true });
+    const result = await evaluateSuite(config);
+
+    expect(result.caseResults).toHaveLength(1);
+    expect(result.caseResults[0].id).toBe('tp-case');
+  });
+
   it('空 case 列表应抛出错误', async () => {
     const config = makeConfig({ caseIds: ['nonexistent'] });
 

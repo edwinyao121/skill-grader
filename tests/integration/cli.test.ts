@@ -246,6 +246,55 @@ describe('CLI 集成测试', () => {
       );
     });
 
+    it('应支持 --required 只运行 required cases', async () => {
+      const { runCommand } = await import('../../src/cli/commands/run.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(makeEvalResult() as any);
+
+      const exitCode = await runCommand(goodSkillPath, {
+        required: true,
+        config: configPath,
+        quiet: true,
+      } as any);
+
+      expect(exitCode).toBe(0);
+      expect(evaluateSuite).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requiredOnly: true,
+        })
+      );
+    });
+
+    it('通过 CLI 入口解析时应把 --required 传给 run 命令', async () => {
+      const { program } = await import('../../src/cli/index.js');
+      const { evaluateSuite } = await import('../../src/core/evaluator.js');
+      const { loadGlobalConfig } = await import('../../src/core/config-loader.js');
+
+      vi.mocked(loadGlobalConfig).mockReturnValue(makeGlobalConfig() as any);
+      vi.mocked(evaluateSuite).mockResolvedValue(makeEvalResult() as any);
+
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+        throw new Error(`process.exit:${code}`);
+      }) as never);
+
+      await expect(
+        program.parseAsync(['run', goodSkillPath, '--required', '--quiet'], {
+          from: 'user',
+        })
+      ).rejects.toThrow('process.exit:0');
+
+      expect(evaluateSuite).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requiredOnly: true,
+        })
+      );
+
+      exitSpy.mockRestore();
+    });
+
     it('通过 CLI 入口解析时应把通用 --config 传给 run 命令', async () => {
       const { program } = await import('../../src/cli/index.js');
       const { evaluateSuite } = await import('../../src/core/evaluator.js');
@@ -449,7 +498,7 @@ describe('CLI 集成测试', () => {
       });
 
       expect(readFileSync(npxLog, 'utf-8')).toContain(
-        'skill-eval run .agents/skills/demo-skill --quiet'
+        'skill-eval run .agents/skills/demo-skill --required --quiet'
       );
     });
   });

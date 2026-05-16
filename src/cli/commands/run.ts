@@ -21,6 +21,7 @@ export interface RunOptions {
   config?: string;
   output?: string;
   format?: string;
+  required?: boolean;
 }
 
 export async function runCommand(skillPath: string, options: RunOptions): Promise<number> {
@@ -79,6 +80,7 @@ export async function runCommand(skillPath: string, options: RunOptions): Promis
       requiredCasePassRate: globalConfig.required_case_pass_rate ?? 1.0,
       force: options.force,
       caseIds: options.case ? [options.case] : undefined,
+      requiredOnly: options.required,
     };
 
     // 检查缓存

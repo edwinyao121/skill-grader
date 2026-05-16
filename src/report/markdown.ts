@@ -6,6 +6,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { resolve } from 'path';
 import type { EvalResult, EvalCaseResult } from '../core/types.js';
+import { redactText } from './redact.js';
 
 /**
  * 生成 Markdown 报告
@@ -35,13 +36,14 @@ export function generateMarkdownReport(
  */
 function formatMarkdownReport(result: EvalResult): string {
   const lines: string[] = [];
+  const skillName = redactText(result.skillName);
 
   // 标题
-  lines.push(`# Skill 评估报告: ${result.skillName}`);
+  lines.push(`# Skill 评估报告: ${skillName}`);
   lines.push('');
-  lines.push(`生成时间: ${result.timestamp}`);
-  lines.push(`Run ID: ${result.runId}`);
-  lines.push(`opencode: ${result.opencodeVersion}`);
+  lines.push(`生成时间: ${redactText(result.timestamp)}`);
+  lines.push(`Run ID: ${redactText(result.runId)}`);
+  lines.push(`opencode: ${redactText(result.opencodeVersion)}`);
   lines.push('');
 
   // 总览
@@ -74,7 +76,7 @@ function formatMarkdownReport(result: EvalResult): string {
     const triggered = caseResult.triggered === null ? 'null' : String(caseResult.triggered);
     const passed = caseResult.passed ? 'passed' : 'failed';
     lines.push(
-      `| ${caseResult.id} | ${caseResult.type} | ${caseResult.shouldTrigger} | ${triggered} | ${caseResult.score} | ${passed} |`
+      `| ${redactText(caseResult.id)} | ${redactText(caseResult.type)} | ${caseResult.shouldTrigger} | ${triggered} | ${caseResult.score} | ${passed} |`
     );
   }
   lines.push('');
@@ -88,9 +90,9 @@ function formatMarkdownReport(result: EvalResult): string {
     lines.push('无 required case 失败。');
   } else {
     for (const caseResult of failedCases) {
-      lines.push(`### ${caseResult.id}`);
+      lines.push(`### ${redactText(caseResult.id)}`);
       lines.push('');
-      lines.push(`- 类型: ${caseResult.type}`);
+      lines.push(`- 类型: ${redactText(caseResult.type)}`);
       lines.push(`- 应触发: ${caseResult.shouldTrigger}`);
       lines.push(`- 实际触发: ${caseResult.triggered === null ? 'null (execution error)' : caseResult.triggered}`);
       lines.push(`- 分数: ${caseResult.score}`);
@@ -102,10 +104,11 @@ function formatMarkdownReport(result: EvalResult): string {
         lines.push('失败的 checks:');
         lines.push('');
         for (const check of failedChecks) {
-          lines.push(`- **${check.id}**: ${check.details}`);
+          lines.push(`- **${redactText(check.id)}**: ${redactText(check.details)}`);
           if (check.evidence.length > 0) {
             for (const ev of check.evidence) {
-              lines.push(`  - [${ev.kind}] ${ev.ref}${ev.excerpt ? `: ${ev.excerpt}` : ''}`);
+              const excerpt = ev.excerpt ? `: ${redactText(ev.excerpt)}` : '';
+              lines.push(`  - [${ev.kind}] ${redactText(ev.ref)}${excerpt}`);
             }
           }
         }
@@ -120,10 +123,14 @@ function formatMarkdownReport(result: EvalResult): string {
   if (result.caseResults.length > 0) {
     const firstCase = result.caseResults[0];
     if (firstCase.execution.rawEventFile) {
-      lines.push(`- JSON result: ${firstCase.execution.rawEventFile.replace(/\/raw-events\.jsonl$/, '/result.json')}`);
+      const resultFile = firstCase.execution.rawEventFile.replace(
+        /\/raw-events\.jsonl$/,
+        '/result.json'
+      );
+      lines.push(`- JSON result: ${redactText(resultFile)}`);
     }
   }
-  lines.push(`- Report: reports/${result.skillName}.md`);
+  lines.push(`- Report: reports/${skillName}.md`);
   lines.push('');
 
   // 资源使用

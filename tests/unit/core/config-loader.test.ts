@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFileSync, mkdirSync, rmSync } from 'fs';
+import { writeFileSync, mkdtempSync, rmSync } from 'fs';
 import { join } from 'path';
+import { tmpdir } from 'os';
 import {
   snakeToCamel,
   camelToSnake,
@@ -14,10 +15,10 @@ import {
 } from '../../../src/core/config-loader.js';
 
 describe('Config Loader', () => {
-  const testDir = join(process.cwd(), 'test-configs');
+  let testDir: string;
 
   beforeEach(() => {
-    mkdirSync(testDir, { recursive: true });
+    testDir = mkdtempSync(join(tmpdir(), 'skill-eval-config-loader-'));
   });
 
   afterEach(() => {

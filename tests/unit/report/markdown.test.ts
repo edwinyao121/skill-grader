@@ -160,6 +160,36 @@ describe('generateMarkdownReport', () => {
     expect(content).toContain('[trace] trace.json: no skill event');
   });
 
+  it('应在失败详情中脱敏 API key、token 和 secret', () => {
+    const caseResult = makeCaseResult({
+      passed: false,
+      checkResults: [{
+        id: 'trigger',
+        name: 'trigger',
+        passed: false,
+        required: true,
+        score: 0,
+        weight: 1,
+        details: 'OPENAI_API_KEY=sk-test-secret github_token: ghp_testtoken',
+        evidence: [{
+          kind: 'message',
+          ref: 'env',
+          excerpt: 'DATABASE_SECRET="db-secret" normal=value',
+        }],
+        durationMs: 10,
+      }],
+    });
+    const result = makeEvalResult({ caseResults: [caseResult] });
+    const filePath = generateMarkdownReport(result, tmpDir);
+    const content = readFileSync(filePath, 'utf-8');
+
+    expect(content).not.toContain('sk-test-secret');
+    expect(content).not.toContain('ghp_testtoken');
+    expect(content).not.toContain('db-secret');
+    expect(content).toContain('[REDACTED]');
+    expect(content).toContain('normal=value');
+  });
+
   it('无失败时显示无失败', () => {
     const result = makeEvalResult();
     const filePath = generateMarkdownReport(result, tmpDir);

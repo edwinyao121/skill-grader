@@ -14,7 +14,7 @@ import {
   readdirSync,
   statSync,
 } from 'fs';
-import { resolve, relative, join, dirname, basename } from 'path';
+import { resolve, relative, dirname, isAbsolute } from 'path';
 import { generateManifest, saveManifest } from './manifest.js';
 import type { WorkspaceConfig, WorkspaceFixture, ArtifactManifest } from '../core/types.js';
 
@@ -41,6 +41,19 @@ function validateId(id: string, fieldName: string): void {
       'path traversal detected'
     );
   }
+}
+
+function assertInsideWorkspace(workspaceDir: string, targetPath: string): void {
+  const relativePath = relative(workspaceDir, targetPath);
+  if (relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath))) {
+    return;
+  }
+
+  throw new WorkspaceError(
+    `workspace target 逃逸 workspace_root: ${targetPath}`,
+    workspaceDir,
+    'workspace path escaped root'
+  );
 }
 
 /**
@@ -83,6 +96,7 @@ export function injectFixtures(
 ): void {
   for (const fixture of fixtures) {
     const targetPath = resolve(workspaceDir, fixture.target);
+    assertInsideWorkspace(resolve(workspaceDir), targetPath);
     const targetDir = dirname(targetPath);
 
     // 确保目标目录存在

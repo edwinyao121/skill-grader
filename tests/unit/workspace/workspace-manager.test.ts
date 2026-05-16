@@ -138,6 +138,19 @@ describe('workspace-manager', () => {
       expect(existsSync(resolve(workspaceDir, 'deep/nested/file.txt'))).toBe(true);
     });
 
+    it('should reject fixture targets outside workspace', () => {
+      const sourceFile = resolve(TEST_ROOT, 'source.txt');
+      writeFileSync(sourceFile, 'escape');
+
+      expect(() =>
+        injectFixtures(workspaceDir, [
+          { source: sourceFile, target: '../escaped.txt', type: 'copy' },
+        ])
+      ).toThrow(WorkspaceError);
+
+      expect(existsSync(resolve(TEST_ROOT, 'escaped.txt'))).toBe(false);
+    });
+
     it('should throw on unknown fixture type', () => {
       const sourceFile = resolve(TEST_ROOT, 'source.txt');
       writeFileSync(sourceFile, 'content');
