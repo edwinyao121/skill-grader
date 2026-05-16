@@ -700,7 +700,7 @@ npm test -- tests/integration/cache.test.ts
 
 **目标：** 暴露规格要求的命令行入口。
 
-- [ ] 实现 `run` 命令
+- [x] 实现 `run` 命令
   - 文件：`src/cli/commands/run.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
@@ -709,21 +709,21 @@ npm test -- tests/integration/cache.test.ts
     - 支持 `--case` 只运行指定 case
     - 支持 `--force`、`--concurrency`、`--verbose`、`--quiet`
 
-- [ ] 实现 `scan` 命令
+- [x] 实现 `scan` 命令
   - 文件：`src/cli/commands/scan.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval scan <dir>` 扫描目录下所有 skills 并运行 eval suite
 
-- [ ] 实现 `case` 命令
+- [x] 实现 `case` 命令
   - 文件：`src/cli/commands/case.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval case <skill-path> <case-id>` 只运行指定 case
 
-- [ ] 实现 `report` 命令
+- [x] 实现 `report` 命令
   - 文件：`src/cli/commands/report.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
@@ -731,14 +731,14 @@ npm test -- tests/integration/cache.test.ts
     - `skill-eval report <skill-name>` 从历史重新渲染报告
     - 不启动 opencode
 
-- [ ] 实现 `history` 命令
+- [x] 实现 `history` 命令
   - 文件：`src/cli/commands/history.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval history <skill-name>` 显示历史结果和趋势
 
-- [ ] 实现 `lint` 命令
+- [x] 实现 `lint` 命令
   - 文件：`src/cli/commands/lint.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
@@ -746,28 +746,28 @@ npm test -- tests/integration/cache.test.ts
     - `skill-eval lint [path]` 校验配置文件
     - 报告结构化错误
 
-- [ ] 实现 `init` 命令
+- [x] 实现 `init` 命令
   - 文件：`src/cli/commands/init.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval init` 生成全局配置模板到当前目录
 
-- [ ] 实现 `init-skill` 命令
+- [x] 实现 `init-skill` 命令
   - 文件：`src/cli/commands/init-skill.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval init-skill <skill-path>` 生成 skill 级 eval 模板
 
-- [ ] 实现 `hook` 命令
+- [x] 实现 `hook` 命令
   - 文件：`src/cli/commands/hook.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
   - 验收：
     - `skill-eval hook install` 安装 git hooks
 
-- [ ] 实现通用选项和退出码
+- [x] 实现通用选项和退出码
   - 文件：`src/cli/index.ts`
   - 测试：`tests/integration/cli.test.ts`
   - 验证：`npm test -- tests/integration/cli.test.ts`
