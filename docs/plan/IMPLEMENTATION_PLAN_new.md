@@ -837,7 +837,7 @@ npm test -- tests/unit/hooks tests/integration/hooks.test.ts
 
 **目标：** 在确定性闭环稳定后，加入只读模型评分能力。此阶段不阻塞 deterministic MVP。
 
-- [ ] 新增 `rubric-result.schema.json`
+- [x] 新增 `rubric-result.schema.json`
   - 文件：`src/scorers/schemas/rubric-result.schema.json`
   - 测试：`tests/unit/scorers/rubric-scorer.test.ts`
   - 验证：`npm test -- tests/unit/scorers/rubric-scorer.test.ts`
@@ -845,7 +845,7 @@ npm test -- tests/unit/hooks tests/integration/hooks.test.ts
     - schema 定义 `overall_pass`、`score`、`checks` 字段
     - `score` 范围 0-100
 
-- [ ] 实现 `rubric-scorer`
+- [x] 实现 `rubric-scorer`
   - 文件：`src/scorers/rubric-scorer.ts`
   - 测试：`tests/unit/scorers/rubric-scorer.test.ts`
   - 验证：`npm test -- tests/unit/scorers/rubric-scorer.test.ts`

@@ -4,6 +4,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mkdtemp, rm } from 'fs/promises';
+import { join } from 'path';
+import { tmpdir } from 'os';
 import { evaluateCase, evaluateSuite, EvaluatorError } from '../../../src/core/evaluator.js';
 import type { CaseInput, EvaluatorConfig } from '../../../src/core/evaluator.js';
 import type {
@@ -45,6 +48,7 @@ vi.mock('../../../src/core/suite-loader.js', () => ({
           required: true,
           type: 'explicit',
           expectedArtifacts: ['tsconfig.json'],
+          rubric: 'Assess project quality.',
         },
         {
           id: 'tn-case',
@@ -321,6 +325,84 @@ describe('evaluateCase', () => {
     expect(result.triggered).toBeNull();
     expect(result.passed).toBe(false);
     expect(result.score).toBe(0);
+  });
+
+  it('scoring.enabled=false 时不应调用 rubric client', async () => {
+    const rubricClient = { complete: vi.fn(async () => '{}') };
+    const input: CaseInput = {
+      case: {
+        id: 'tp-case',
+        prompt: 'test',
+        shouldTrigger: true,
+        required: true,
+        type: 'explicit',
+        rubric: 'Assess quality.',
+      },
+      suite: makeSuite(),
+      skill: makeSkill(),
+      config: makeConfig({ rubricClient }),
+      fixture: {
+        rawEvents: [],
+        trace: [{ type: 'skill', action: 'triggered', skillName: 'test-skill' }],
+        execution: makeExecution(),
+        beforeManifest: makeManifest(),
+        afterManifest: makeManifest(),
+      },
+    };
+
+    const result = await evaluateCase(input);
+
+    expect(result.scoreResults).toEqual([]);
+    expect(rubricClient.complete).not.toHaveBeenCalled();
+  });
+
+  it('scoring.enabled=true 时应把 rubric 结果挂到 scoreResults 且不改变 deterministic pass', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'skill-eval-evaluator-rubric-'));
+    const execution = {
+      ...makeExecution(),
+      workspaceDir: root,
+      rawEventFile: join(root, 'artifacts/raw-events.jsonl'),
+      traceFile: join(root, 'artifacts/trace.json'),
+    };
+    const rubricClient = {
+      complete: vi.fn(async () => JSON.stringify({
+        overall_pass: false,
+        score: 25,
+        checks: [{ id: 'quality', pass: false, score: 25, notes: 'Weak output.' }],
+      })),
+    };
+
+    const input: CaseInput = {
+      case: {
+        id: 'tp-case',
+        prompt: 'test',
+        shouldTrigger: true,
+        required: true,
+        type: 'explicit',
+        rubric: 'Assess quality.',
+      },
+      suite: makeSuite(),
+      skill: makeSkill(),
+      config: makeConfig({
+        scoring: { enabled: true, passThreshold: 70 },
+        rubricClient,
+      }),
+      fixture: {
+        rawEvents: [],
+        trace: [{ type: 'skill', action: 'triggered', skillName: 'test-skill' }],
+        execution,
+        beforeManifest: makeManifest(),
+        afterManifest: makeManifest(),
+      },
+    };
+
+    const result = await evaluateCase(input);
+
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(100);
+    expect(result.scoreResults[0].overallScore).toBe(25);
+    expect(rubricClient.complete).toHaveBeenCalledTimes(1);
+    await rm(root, { recursive: true, force: true });
   });
 });
 

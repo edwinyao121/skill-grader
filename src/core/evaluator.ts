@@ -13,6 +13,7 @@ import type {
   EvalResult,
   ExecutionResult,
   CheckResult,
+  ScoreResult,
   ArtifactManifest,
   ScoringConfig,
   CheckConfig,
@@ -40,6 +41,11 @@ import {
   buildSummary,
   isSuitePassed,
 } from './scoring.js';
+import {
+  inferRubricArtifactDir,
+  scoreRubric,
+  type RubricModelClient,
+} from '../scorers/rubric-scorer.js';
 
 // 错误类型
 export class EvaluatorError extends Error {
@@ -72,6 +78,7 @@ export interface EvaluatorConfig {
   force?: boolean;
   caseIds?: string[];
   requiredOnly?: boolean;
+  rubricClient?: RubricModelClient;
 }
 
 // 单个 case 的执行输入（支持 fixture 注入）
@@ -249,6 +256,27 @@ export async function evaluateCase(input: CaseInput): Promise<EvalCaseResult> {
 
   // 评分
   const caseScoreOutput = calculateCaseScore(checkResults, config.scoring);
+  const scoreResults: ScoreResult[] = [];
+  if (config.scoring.enabled && config.rubricClient) {
+    try {
+      const rubricResult = await scoreRubric(
+        {
+          testCase,
+          scoring: config.scoring,
+          execution,
+          artifacts: afterManifest,
+          trace,
+          artifactDir: inferRubricArtifactDir(execution),
+        },
+        { client: config.rubricClient }
+      );
+      if (rubricResult) {
+        scoreResults.push(rubricResult);
+      }
+    } catch {
+      // Rubric scoring is auxiliary and must not override deterministic failures.
+    }
+  }
 
   // 清理 workspace
   cleanupWorkspace(
@@ -268,7 +296,7 @@ export async function evaluateCase(input: CaseInput): Promise<EvalCaseResult> {
     passed: caseScoreOutput.passed,
     score: caseScoreOutput.score,
     checkResults,
-    scoreResults: [],
+    scoreResults,
     execution,
     artifacts: afterManifest,
   };
