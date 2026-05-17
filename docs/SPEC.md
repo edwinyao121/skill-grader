@@ -84,4 +84,6 @@ prompt case -> opencode session -> trace + artifacts -> checks -> case score -> 
 | 理解 trigger 怎么判定 | [semantics.md](spec/semantics.md) + [runner.md](spec/runner.md) |
 | 理解 trace 事件怎么解析 | [types.md](spec/types.md)（第 7 节） + [runner.md](spec/runner.md) |
 | 实现 git hook | [hooks.md](spec/hooks.md) |
+| 使用 skill-eval 产品评估 opencode skill | [product-user-manual.md](operations/product-user-manual.md) |
+| 执行真实 opencode e2e 或排查报告证据 | [opencode-e2e-manual.md](operations/opencode-e2e-manual.md) |
 | 复用 harness 项目经验或检查项目是否跑偏 | [harness-lessons.md](guides/harness-lessons.md) |

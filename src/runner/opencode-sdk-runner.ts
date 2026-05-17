@@ -98,6 +98,21 @@ function extractTokenUsage(rawEvents: unknown[]): TokenUsage {
   return tokenUsage;
 }
 
+function normalizeSdkEvent(event: unknown): OpencodeRawEvent {
+  if (event && typeof event === 'object') {
+    return {
+      source: 'sdk-sse',
+      ...(event as Record<string, unknown>),
+    } as OpencodeRawEvent;
+  }
+
+  return {
+    source: 'sdk-sse',
+    type: 'unknown',
+    value: event,
+  } as OpencodeRawEvent;
+}
+
 /**
  * 使用 SDK 运行 opencode case
  */
@@ -130,7 +145,10 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
       const server = await sdk.createOpencodeServer(serverOptions);
       serverUrl = server.url;
       serverClose = server.close;
-      client = sdk.createOpencodeClient({ baseUrl: serverUrl });
+      client = sdk.createOpencodeClient({
+        baseUrl: serverUrl,
+        directory: options.workspaceDir,
+      });
     } else {
       const baseUrl = options.server?.baseUrl;
       if (!baseUrl) {
@@ -139,7 +157,10 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
           'MISSING_BASE_URL'
         );
       }
-      client = sdk.createOpencodeClient({ baseUrl });
+      client = sdk.createOpencodeClient({
+        baseUrl,
+        directory: options.workspaceDir,
+      });
       serverUrl = baseUrl;
     }
 
@@ -161,7 +182,7 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
 
     // 订阅事件流
     const eventSource = await client.event.subscribe();
-    const eventStream = eventSource.data;
+    const eventStream = eventSource.stream ?? eventSource.data;
 
     // 收集事件
     if (eventStream && typeof eventStream[Symbol.asyncIterator] === 'function') {
@@ -203,7 +224,7 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
       const collectEvents = async () => {
         try {
           for await (const event of iterator) {
-            rawEvents.push(event);
+            rawEvents.push(normalizeSdkEvent(event));
           }
         } catch {
           // 事件流结束或被中断
@@ -212,12 +233,15 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
         }
       };
 
-      // 并行执行
+      // SSE 是长连接，不能等待它自然结束；prompt 完成后短暂 drain 再关闭。
+      const collectPromise = collectEvents();
       try {
         await Promise.race([
-          Promise.all([promptPromise, collectEvents()]),
+          promptPromise,
           timeoutPromise,
         ]);
+
+        await new Promise(resolve => setTimeout(resolve, 500));
       } finally {
         if (timeoutId) {
           clearTimeout(timeoutId);
@@ -230,6 +254,10 @@ export async function runWithSdk(options: SdkRunnerOptions): Promise<SdkRunResul
             // 忽略关闭错误
           }
         }
+        await Promise.race([
+          collectPromise,
+          new Promise(resolve => setTimeout(resolve, 1000)),
+        ]);
       }
     } else {
       await client.session.prompt({

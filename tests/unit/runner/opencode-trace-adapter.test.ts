@@ -233,6 +233,50 @@ describe('opencode-trace-adapter', () => {
       });
     });
 
+    it('should detect skill tool from real SDK message.part.updated events', () => {
+      const raw: OpencodeRawEvent[] = [
+        {
+          source: 'sdk-sse',
+          type: 'message.part.updated',
+          properties: {
+            part: {
+              type: 'tool',
+              tool: 'skill',
+              state: {
+                status: 'running',
+                input: { name: 'find-skills' },
+              },
+            },
+          },
+        },
+        {
+          source: 'sdk-sse',
+          type: 'message.part.updated',
+          properties: {
+            part: {
+              type: 'text',
+              text: 'Suggested weather skills from OpenClaw.',
+            },
+          },
+        },
+      ];
+
+      const trace = adaptRawEvents(raw);
+
+      expect(trace).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          type: 'skill',
+          action: 'triggered',
+          skillName: 'find-skills',
+        }),
+        expect.objectContaining({
+          type: 'message',
+          role: 'assistant',
+          content: 'Suggested weather skills from OpenClaw.',
+        }),
+      ]));
+    });
+
     it('should skip unknown event types', () => {
       const raw: OpencodeRawEvent[] = [
         { source: 'sdk-sse', type: 'unknown.event.type' },

@@ -107,31 +107,48 @@ function convertSingleEvent(
 ): TraceEvent[] {
   const events: TraceEvent[] = [];
   const timestamp = raw.timestamp ? String(raw.timestamp) : undefined;
+  const properties = (raw as Record<string, unknown>).properties as Record<string, unknown> | undefined;
+  const rawPart = raw.part ?? (properties?.part as OpencodeRawEvent['part'] | undefined);
 
   // SDK SSE 事件处理
   if (raw.source === 'sdk-sse') {
     // part.updated / part.created 事件
-    if ((raw.type === 'part.updated' || raw.type === 'part.created') && raw.part) {
-      const part = raw.part as { type: string; [key: string]: unknown };
+    if ((
+      raw.type === 'part.updated' ||
+      raw.type === 'part.created' ||
+      raw.type === 'message.part.updated' ||
+      raw.type === 'message.part.created'
+    ) && rawPart) {
+      const part = rawPart as { type: string; [key: string]: unknown };
 
       // skill tool 调用
-      if (part.type === 'tool-call') {
+      if (part.type === 'tool-call' || part.type === 'tool') {
         const toolName = (part as Record<string, unknown>).tool as string;
-        const toolArgs = (part as Record<string, unknown>).args as Record<string, unknown>;
+        const state = (part as Record<string, unknown>).state as Record<string, unknown> | undefined;
+        const toolArgs = (
+          (part as Record<string, unknown>).args ??
+          (part as Record<string, unknown>).input ??
+          state?.input ??
+          {}
+        ) as Record<string, unknown>;
 
         if (toolName === 'skill' && toolArgs) {
+          const skillName = (toolArgs.name as string) || (toolArgs.skill as string);
+          if (!skillName) {
+            return events;
+          }
           const action = inferSkillAction(raw);
           events.push({
             type: 'skill',
             action,
-            skillName: (toolArgs.name as string) || (toolArgs.skill as string) || 'unknown',
+            skillName,
             skillPath: (toolArgs.path as string) || (toolArgs.skill_path as string) || undefined,
             timestamp,
           });
         }
 
         // 命令执行
-        if (toolName === 'command' || toolName === 'execute_command') {
+        if (toolName === 'command' || toolName === 'execute_command' || toolName === 'bash') {
           const cmd = (toolArgs.command as string) || (toolArgs.cmd as string) || '';
           if (cmd && !seenCommands.has(cmd)) {
             seenCommands.add(cmd);
@@ -146,7 +163,7 @@ function convertSingleEvent(
 
         // 文件操作
         if (toolName === 'write' || toolName === 'create_file') {
-          const filePath = (toolArgs.path as string) || (toolArgs.file_path as string) || '';
+          const filePath = (toolArgs.path as string) || (toolArgs.file_path as string) || (toolArgs.filePath as string) || '';
           if (filePath) {
             events.push({
               type: 'file',
@@ -158,7 +175,7 @@ function convertSingleEvent(
         }
 
         if (toolName === 'read' || toolName === 'read_file') {
-          const filePath = (toolArgs.path as string) || (toolArgs.file_path as string) || '';
+          const filePath = (toolArgs.path as string) || (toolArgs.file_path as string) || (toolArgs.filePath as string) || '';
           if (filePath) {
             events.push({
               type: 'file',
